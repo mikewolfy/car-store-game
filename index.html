@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lot Boss — Used Car Tycoon</title>
+<meta name="description" content="Start with a tiny gravel lot and a little cash. Buy at auction, fix up cars, haggle with customers and grow a used car empire.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--panel2:#273449;--line:#334155;--text:#e2e8f0;--mute:#94a3b8;--amber:#fbbf24;--green:#34d399;--red:#f87171;--blue:#60a5fa;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:.55rem .9rem;background:var(--panel2);color:var(--text);font-weight:600}
+button:hover:not(:disabled){filter:brightness(1.15)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--amber);color:#1f1300}
+button.good{background:var(--green);color:#022c1c}
+button.bad{background:#7f1d1d;color:#fecaca}
+button.sm{padding:.3rem .6rem;font-size:.85rem;border-radius:8px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 12px}
+header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}
+.brand{font-weight:800;letter-spacing:.3px}
+.brand small{display:block;color:var(--mute);font-weight:500;font-size:.75rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;padding-bottom:8px}
+.stat{background:var(--panel);border-radius:10px;padding:5px 9px}
+.stat b{display:block;font-size:1.05rem}
+.stat span{font-size:.7rem;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+.neg{color:var(--red)}.pos{color:var(--green)}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:8px}
+nav.tabs button{white-space:nowrap;padding:.45rem .2rem;font-size:.82rem;background:transparent;border:1px solid var(--line)}
+nav.tabs button.on{background:var(--amber);color:#1f1300;border-color:var(--amber)}
+main{padding:14px 0 110px}
+.banner{background:#422006;border:1px solid #92400e;color:#fde68a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font-size:1.02rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mute{color:var(--mute)}.small{font-size:.82rem}
+.tag{display:inline-block;font-size:.7rem;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
+.car-art{background:linear-gradient(#334155,#1e293b);border-radius:10px;height:78px;display:flex;align-items:center;justify-content:center}
+.car-art svg{height:66px;width:auto}
+.bar{height:8px;background:#0b1220;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+.price{font-size:1.25rem;font-weight:800}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btns button{flex:1;min-width:84px}
+.section{margin:18px 0 8px;font-size:1.05rem;font-weight:800}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:var(--r)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(15,23,42,.97);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.dock .wrap{display:flex;gap:10px;align-items:center}
+.dock .info{flex:1;font-size:.82rem;color:var(--mute)}
+.dock button{font-size:1.05rem;padding:.7rem 1.3rem}
+.ov{position:fixed;inset:0;background:rgba(2,6,23,.8);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:14px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:520px;width:100%;padding:18px;margin:auto}
+.modal h2{margin:0 0 8px}
+.feed{max-height:170px;overflow:auto;background:#0b1220;border-radius:10px;padding:8px 10px;font-size:.85rem;margin-top:10px}
+.feed div{padding:2px 0;border-bottom:1px solid #16213a}
+.quote{background:var(--panel2);border-radius:12px;padding:10px 12px;margin:8px 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#0b1220;border:1px solid var(--line);padding:8px 14px;border-radius:10px;z-index:60;box-shadow:0 8px 30px #0008;max-width:92vw}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:.92rem}
+.kv span:nth-child(odd){color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child{text-align:right}
+.ach{display:flex;gap:8px;align-items:center;padding:4px 0}
+.ach.lock{opacity:.4}
+a{color:var(--blue)}
+@media(min-width:700px){.stats{grid-template-columns:repeat(7,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="brand">🚗 <span id="dname">Lot Boss</span><small id="rank"></small></div>
+    <div class="btns" style="flex:none"><button class="sm" data-act="help">How to play</button><button class="sm" data-act="menu">Menu</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <nav class="tabs" id="tabs"></nav>
+</div></header>
+<main class="wrap" id="view"></main>
+<div class="dock"><div class="wrap"><div class="info" id="dockinfo"></div><button class="pri" id="openbtn" data-act="open">Open the lot ▶</button></div></div>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================== DATA ============================== */
+const YEAR = 2026, SAVE_KEY = 'lotboss-v1';
+const CLS = {
+  economy:{label:'Economy',dep:.87}, sedan:{label:'Sedan',dep:.87}, suv:{label:'SUV',dep:.88},
+  truck:{label:'Truck',dep:.9}, sport:{label:'Sports',dep:.88}, luxury:{label:'Luxury',dep:.84}, van:{label:'Minivan',dep:.87}
+};
+const MODELS = [
+ ['Honda Civic','economy',24000],['Toyota Corolla','economy',23000],['Hyundai Elantra','economy',22000],['Nissan Versa','economy',17500],['Ford Focus','economy',21000],['Kia Rio','economy',17000],
+ ['Honda Accord','sedan',29000],['Toyota Camry','sedan',29000],['Nissan Altima','sedan',28000],['Mazda 6','sedan',27000],['Chevy Malibu','sedan',26000],['Ford Fusion','sedan',26000],
+ ['Toyota RAV4','suv',32000],['Honda CR-V','suv',33000],['Ford Explorer','suv',42000],['Jeep Grand Cherokee','suv',44000],['Subaru Outback','suv',34000],['Chevy Tahoe','suv',60000],
+ ['Ford F-150','truck',45000],['Chevy Silverado','truck',46000],['Ram 1500','truck',46000],['Toyota Tacoma','truck',36000],['Nissan Frontier','truck',33000],
+ ['Ford Mustang','sport',38000],['Chevy Camaro','sport',36000],['Mazda MX-5','sport',30000],['Dodge Challenger','sport',40000],['Subaru WRX','sport',33000],
+ ['BMW 3 Series','luxury',45000],['Mercedes C-Class','luxury',48000],['Audi A4','luxury',44000],['Lexus ES','luxury',43000],['Cadillac Escalade','luxury',85000],
+ ['Honda Odyssey','van',40000],['Toyota Sienna','van',40000],['Chrysler Pacifica','van',41000]
+];
+const COLORS = ['#ef4444','#3b82f6','#e5e7eb','#111827','#9ca3af','#16a34a','#f59e0b','#7c3aed','#0ea5e9','#92400e'];
+const CUSTOMERS = [
+ {t:'Student',e:'🎓',cls:['economy','sedan'],b:[2500,9000],w:3},
+ {t:'Commuter',e:'🧑‍💼',cls:['economy','sedan'],b:[5000,17000],w:4},
+ {t:'Family',e:'👨‍👩‍👧',cls:['suv','van','sedan'],b:[8000,30000],w:4},
+ {t:'Contractor',e:'👷',cls:['truck'],b:[9000,38000],w:2},
+ {t:'Enthusiast',e:'🏁',cls:['sport'],b:[10000,40000],w:2},
+ {t:'Executive',e:'🕴️',cls:['luxury','suv'],b:[20000,75000],w:1.5,minRep:45},
+ {t:'Bargain hunter',e:'🪙',cls:null,b:[1500,6500],w:3}
+];
+const AD = [
+ {n:'No advertising',c:0,b:0},{n:'Flyers & signs',c:50,b:1},{n:'Local radio',c:150,b:2},{n:'TV spots',c:400,b:4},{n:'Billboards + online',c:1000,b:7}
+];
+const LOT_CAP=[4,6,9,14,20,30], LOT_COST=[0,4000,9000,20000,45000,100000];
+const BAY_MULT=[1,.8,.65,.5], BAY_COST=[0,3000,10000,30000];
+const SALES_HIRE=500, SALES_WAGE=90, WEB_COST=2500, WARR_COST=5000;
+const EVENTS = [
+ {n:'⛽ Gas prices spike',t:'SUVs, trucks and vans are a tough sell. Economy cars are hot.',d:6,m:{suv:.85,truck:.85,van:.9,economy:1.12}},
+ {n:'⛽ Gas prices drop',t:'Big vehicles are back in fashion.',d:6,m:{suv:1.1,truck:1.1,van:1.05,economy:.95}},
+ {n:'💸 Tax refund season',t:'Buyers are flush with cash.',d:6,all:1.1,cust:1.3},
+ {n:'📉 Recession worries',t:'People are holding onto their wallets.',d:8,all:.88,cust:.75},
+ {n:'🏦 Credit crunch',t:'Financing is tough to get.',d:6,all:.93,cust:.9},
+ {n:'📺 Local news feature',t:'The lot got a nice mention on the evening news.',d:3,cust:1.5,rep:55},
+ {n:'☀️ Convertible weather',t:'Sports cars are flying off lots.',d:5,m:{sport:1.15}},
+ {n:'🛠️ Contractor boom',t:'Everyone is building something. Trucks are in demand.',d:6,m:{truck:1.15}},
+ {n:'🎓 Back to school',t:'Students are shopping for cheap wheels.',d:6,m:{economy:1.1,sedan:1.05},cust:1.2}
+];
+const ACH = [
+ ['first','First sale','Sell your first car',s=>s.stats.sold>=1],
+ ['ten','Getting going','Sell 10 cars',s=>s.stats.sold>=10],
+ ['fifty','Regular business','Sell 50 cars',s=>s.stats.sold>=50],
+ ['hundred','Century club','Sell 100 cars',s=>s.stats.sold>=100],
+ ['flip','Nice flip','Make $3,000 profit on a single car',s=>s.stats.best>=3000],
+ ['expand','Room to grow','Expand your lot',s=>s.up.lot>=1],
+ ['hire','Dream team','Hire your first salesperson',s=>s.up.sales>=1],
+ ['debtfree','Debt free','Pay off a loan completely',s=>s.hadDebt&&s.debt<=0],
+ ['rep','Name you can trust','Reach 80 reputation',s=>s.rep>=80],
+ ['nw25','Small business','Reach $25,000 net worth',s=>netWorth(s)>=25000],
+ ['nw100','Six figures','Reach $100,000 net worth',s=>netWorth(s)>=100000],
+ ['nw500','Half a million','Reach $500,000 net worth',s=>netWorth(s)>=500000],
+ ['nw1m','Auto Mogul','Reach $1,000,000 net worth',s=>netWorth(s)>=1000000]
+];
+const RANKS=[[0,'Curb-side hustler'],[15000,'Lot owner'],[40000,'Local dealer'],[120000,'Regional dealer'],[400000,'Dealership group'],[1000000,'Auto Mogul 🏆']];
+const DIFF={easy:{cash:15000,label:'Easy'},normal:{cash:10000,label:'Normal'},hard:{cash:6000,label:'Hard'}};
+
+/* ============================== STATE ============================== */
+let S=null;
+const ui={tab:'auction',modal:null,busy:false,queue:[],haggle:null,feed:[],report:null,auto:false,toast:null};
+const rnd=(a,b)=>a+Math.random()*(b-a), ri=(a,b)=>Math.floor(rnd(a,b+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const fmt=n=>(n<0?'-':'')+'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function newState(name,diff){
+  const s={v:1,name:name||'Lot Boss Motors',diff,day:1,cash:DIFF[diff].cash,debt:0,rep:40,
+    inv:[],auction:[],up:{lot:0,bay:0,sales:0,ad:0,web:0,warranty:0},events:[],pending:[],log:[],nextId:1,
+    stats:{sold:0,profit:0,best:0,revenue:0,lemons:0},ach:{},hadDebt:false,won:false,days:[],settings:{auto:false}};
+  s.auction=genAuction(s);
+  return s;
+}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const j=localStorage.getItem(SAVE_KEY);if(j){const s=JSON.parse(j);if(s&&s.v===1)return s}}catch(e){}return null}
+
+/* ============================== CAR MATH ============================== */
+function demandMod(cls,s=S){let m=1;for(const e of s.events){const d=EVENTS[e.i];m*=(d.all||1)*((d.m&&d.m[cls])||1)}return m}
+function rawValue(c,cosm=c.cosm,mech=c.mech){
+  const age=YEAR-c.year, base=c.msrp*Math.pow(CLS[c.cls].dep,age);
+  const miles=clamp(1-(c.miles-12000*age)/220000,.72,1.12);
+  const cond=(.6*mech+.4*cosm)/100;
+  return Math.max(900,base*miles*(.62+.5*cond));
+}
+const marketValue=c=>rawValue(c)*demandMod(c.cls);
+const askPrice=c=>Math.max(500,Math.round(marketValue(c)*c.askPct/100/10)*10);
+const costBasis=c=>c.cost+c.repairs;
+const carName=c=>`${c.year} ${c.name}`;
+function genCar(minAge=2,maxAge=14,cheap=false){
+  const [name,cls,msrp]=pick(MODELS), age=ri(minAge,maxAge);
+  const miles=Math.round(age*12000*rnd(.6,1.4)/100)*100+ri(500,6000);
+  const r=Math.random(), mech=r<.2?ri(12,40):r<.75?ri(40,75):ri(75,96);
+  const c={id:0,name,cls,msrp,year:YEAR-age,miles,color:pick(COLORS),cosm:ri(22,92),mech,known:false,cost:0,repairs:0,askPct:112,days:0};
+  c.price=Math.round(rawValue(c,c.cosm,60)*rnd(.8,1.08)/10)*10;
+  return c;
+}
+function genAuction(s){
+  const n=6+s.up.lot, out=[];
+  for(let i=0;i<n;i++){const c=genCar(i<2?8:2,i<2?15:14);c.id=s.nextId++;out.push(c)}
+  return out;
+}
+const mechLabel=m=>m<30?'Junker':m<50?'Rough':m<70?'Fair':m<85?'Good':'Great';
+const barColor=v=>v<35?'#ef4444':v<60?'#f59e0b':'#34d399';
+
+/* ============================== BUSINESS MATH ============================== */
+const invValue=s=>s.inv.reduce((t,c)=>t+marketValue(c),0);
+function netWorth(s=S){return s.cash+invValue(s)*.9-s.debt}
+const capacity=()=>LOT_CAP[S.up.lot];
+const creditLimit=()=>5000+.5*(S.cash+invValue(S));
+function dailyCosts(){
+  const rent=30+capacity()*10, wages=S.up.sales*SALES_WAGE, ad=AD[S.up.ad].c,
+    other=(S.up.warranty?25:0)+(S.up.web?10:0)+S.up.bay*20, interest=Math.round(S.debt*.002);
+  return {rent,wages,ad,other,interest,total:rent+wages+ad+other+interest};
+}
+const repairMult=()=>BAY_MULT[S.up.bay];
+const repairCost=(c,target)=>Math.max(0,Math.ceil((target-c.mech)*(6+c.msrp/4000)*repairMult()/5)*5);
+const detailCost=c=>Math.round((60+c.msrp/400)*repairMult()/5)*5;
+function rankName(){const nw=netWorth();let r=RANKS[0][1];for(const [v,n] of RANKS)if(nw>=v)r=n;return r}
+function eventCustMult(){let m=1;for(const e of S.events)m*=EVENTS[e.i].cust||1;return m}
+function customerCount(){
+  const n=1.5+S.rep/30+AD[S.up.ad].b+S.up.sales*.8+S.up.web*2+capacity()/6+rnd(0,2.5);
+  return clamp(Math.round(n*eventCustMult()),1,32);
+}
+function genCustomer(){
+  const pool=CUSTOMERS.filter(c=>!c.minRep||S.rep>=c.minRep);
+  let tot=pool.reduce((t,c)=>t+c.w,0),r=Math.random()*tot,t=pool[0];
+  for(const c of pool){r-=c.w;if(r<=0){t=c;break}}
+  return {...t,budget:Math.round(rnd(t.b[0],t.b[1])/100)*100};
+}
+function pickCar(cu){
+  const opts=S.inv.filter(c=>{
+    const ask=askPrice(c);
+    if(ask>cu.budget*1.2)return false;
+    return !cu.cls||cu.cls.includes(c.cls)||Math.random()<.08;
+  });
+  if(!opts.length)return null;
+  opts.sort((a,b)=>askPrice(a)/marketValue(a)-askPrice(b)/marketValue(b));
+  return Math.random()<.7?opts[0]:pick(opts);
+}
+function maxPay(cu,car){
+  const bonus=1+S.up.sales*.015+(S.up.warranty?.03:0)+(S.rep-50)/600;
+  return Math.min(marketValue(car)*rnd(.88,1.08)*bonus,cu.budget*1.15);
+}
+
+/* ============================== ACTIONS ============================== */
+function toast(msg){
+  ui.toast=msg;const el=document.getElementById('toast');
+  el.innerHTML=`<div class="toast">${msg}</div>`;
+  clearTimeout(toast.t);toast.t=setTimeout(()=>{el.innerHTML=''},2200);
+}
+function logLine(t){S.log.unshift(`Day ${S.day}: ${t}`);S.log.length=Math.min(S.log.length,60)}
+function inspect(id){
+  const c=S.auction.find(x=>x.id===id);if(!c||c.known)return;
+  if(S.cash<75)return toast('Not enough cash to pay the mechanic ($75).');
+  S.cash-=75;c.known=true;toast(`Mechanic says: ${mechLabel(c.mech)} (${c.mech}/100)`);
+}
+function buy(id){
+  const i=S.auction.findIndex(x=>x.id===id);if(i<0)return;const c=S.auction[i];
+  if(S.inv.length>=capacity())return toast('Your lot is full. Sell something or expand.');
+  if(S.cash<c.price)return toast("You can't afford that one.");
+  S.cash-=c.price;c.cost=c.price;c.known=true;c.days=0;
+  S.auction.splice(i,1);S.inv.push(c);
+  toast(`Bought the ${carName(c)} for ${fmt(c.price)}`);
+}
+function doRepair(id,target){
+  const c=S.inv.find(x=>x.id===id);if(!c)return;const cost=repairCost(c,target);
+  if(cost<=0)return;if(S.cash<cost)return toast('Not enough cash.');
+  S.cash-=cost;c.repairs+=cost;c.mech=Math.max(c.mech,target);toast(`Repaired for ${fmt(cost)}`);
+}
+function doDetail(id){
+  const c=S.inv.find(x=>x.id===id);if(!c||c.cosm>=92)return;const cost=detailCost(c);
+  if(S.cash<cost)return toast('Not enough cash.');
+  S.cash-=cost;c.repairs+=cost;c.cosm=Math.max(c.cosm,95);toast(`Detailed and shining (${fmt(cost)})`);
+}
+function wholesale(id){
+  const i=S.inv.findIndex(x=>x.id===id);if(i<0)return;const c=S.inv[i],p=Math.round(rawValue(c)*.72/10)*10;
+  S.cash+=p;S.inv.splice(i,1);logLine(`Wholesaled the ${carName(c)} for ${fmt(p)}`);toast(`Wholesaled for ${fmt(p)}`);
+}
+function setAsk(id,d){const c=S.inv.find(x=>x.id===id);if(c)c.askPct=clamp(c.askPct+d,70,180)}
+function upgrade(k){
+  const u=S.up;
+  if(k==='lot'){if(u.lot>=LOT_CAP.length-1)return;const c=LOT_COST[u.lot+1];if(S.cash<c)return toast('Not enough cash.');S.cash-=c;u.lot++;toast(`Lot expanded to ${capacity()} cars!`)}
+  else if(k==='bay'){if(u.bay>=3)return;const c=BAY_COST[u.bay+1];if(S.cash<c)return toast('Not enough cash.');S.cash-=c;u.bay++;toast('Service bay upgraded.')}
+  else if(k==='hire'){if(u.sales>=5)return;if(S.cash<SALES_HIRE)return toast('Not enough cash.');S.cash-=SALES_HIRE;u.sales++;toast('Salesperson hired!')}
+  else if(k==='fire'){if(u.sales>0)u.sales--}
+  else if(k==='web'){if(u.web||S.cash<WEB_COST)return S.cash<WEB_COST&&toast('Not enough cash.');S.cash-=WEB_COST;u.web=1;toast('Your website is live.')}
+  else if(k==='warranty'){if(u.warranty||S.cash<WARR_COST)return S.cash<WARR_COST&&toast('Not enough cash.');S.cash-=WARR_COST;u.warranty=1;toast('Warranty program launched.')}
+}
+function loan(amt){
+  if(amt>0){const room=Math.floor(creditLimit()-S.debt);if(room<=0)return toast('The bank says no. Your credit limit is maxed.');amt=Math.min(amt,Math.floor(room/500)*500||room);S.cash+=amt;S.debt+=amt;S.hadDebt=true;toast(`Borrowed ${fmt(amt)}`)}
+  else{const pay=Math.min(-amt,S.debt,S.cash);if(pay<=0)return;S.cash-=pay;S.debt-=pay;toast(`Repaid ${fmt(pay)}`)}
+}
+
+/* ============================== THE DAY ============================== */
+function startDay(){
+  if(ui.busy||S.over)return;
+  ui.busy=true;ui.auto=!!S.settings.auto;ui.feed=[];ui.haggle=null;
+  const n=customerCount();ui.queue=Array.from({length:n},genCustomer);
+  ui.report={cust:n,sold:[],walk:0,nomatch:0,rev:0,profit:0};
+  ui.modal='day';runQueue();
+}
+function feed(t){ui.feed.push(t)}
+function runQueue(){
+  while(ui.queue.length){
+    const cu=ui.queue.shift(),car=pickCar(cu);
+    if(!car){ui.report.nomatch++;feed(`${cu.e} ${cu.t} browsed but found nothing they liked.`);continue}
+    const ask=askPrice(car),mp=maxPay(cu,car);
+    if(ask<=mp){feed(`${cu.e} ${cu.t} loved the ${carName(car)} and paid the asking price!`);sell(car,ask,cu);continue}
+    if(ask>mp*1.3){ui.report.walk++;feed(`${cu.e} ${cu.t} said the ${carName(car)} was way overpriced and left.`);continue}
+    const h={cu,car,mp,offer:Math.round(mp*rnd(.78,.88)/10)*10,round:0};
+    if(ui.auto){autoHaggle(h);continue}
+    ui.haggle=h;render();return;
+  }
+  ui.haggle=null;endDay();
+}
+function autoHaggle(h){
+  const ask=askPrice(h.car);
+  for(const f of [.97,.93,.89]){const p=Math.round(ask*f/10)*10;if(p<=h.mp){sell(h.car,p,h.cu);return}}
+  if(h.offer>=costBasis(h.car)*1.05&&h.offer>=h.mp*.8){sell(h.car,h.offer,h.cu);return}
+  ui.report.walk++;feed(`${h.cu.e} ${h.cu.t} couldn't agree on a price for the ${carName(h.car)}.`);
+}
+function sell(car,price,cu){
+  const i=S.inv.indexOf(car);if(i<0)return;S.inv.splice(i,1);
+  const profit=price-costBasis(car),mv=marketValue(car);
+  S.cash+=price;S.stats.sold++;S.stats.revenue+=price;S.stats.profit+=profit;S.stats.best=Math.max(S.stats.best,profit);
+  ui.report.sold.push({n:carName(car),price,profit});ui.report.rev+=price;ui.report.profit+=profit;
+  const f=price/mv;S.rep=clamp(S.rep+(f<=1.05?.9:f<=1.15?.3:-.3),0,100);
+  if(car.mech<45&&Math.random()<.6)S.pending.push({due:S.day+ri(2,5),n:carName(car),v:mv,mech:car.mech});
+  feed(`💰 Sold the ${carName(car)} for ${fmt(price)} (${profit>=0?'+':''}${fmt(profit)} profit)`);
+}
+function haggleAct(kind,val){
+  const h=ui.haggle;if(!h)return;
+  if(kind==='accept'){const o=h.offer;ui.haggle=null;sell(h.car,o,h.cu)}
+  else if(kind==='walk'){ui.haggle=null;ui.report.walk++;feed(`You passed on ${h.cu.e} ${h.cu.t}'s offer for the ${carName(h.car)}.`)}
+  else if(kind==='counter'){
+    const p=val;
+    if(p<=h.mp){ui.haggle=null;feed(`🤝 ${h.cu.t} agreed to ${fmt(p)}.`);sell(h.car,p,h.cu)}
+    else{
+      h.round++;
+      if(h.round>=3||Math.random()<.3){ui.haggle=null;ui.report.walk++;feed(`${h.cu.e} ${h.cu.t} walked out over the price of the ${carName(h.car)}.`)}
+      else{h.offer=Math.round((h.offer+(h.mp*.97-h.offer)*.6)/10)*10;h.note=`"Hmm... I can go to ${fmt(h.offer)}, but that's it."`}
+    }
+  }
+  if(ui.haggle){render();return}
+  runQueue();
+}
+function staffHandle(){ui.auto=true;if(ui.haggle){const h=ui.haggle;ui.haggle=null;autoHaggle(h)}runQueue()}
+
+function endDay(){
+  const costs=dailyCosts(),r=ui.report;r.costs=costs;
+  S.cash-=costs.total;
+  if(S.cash<0){S.debt+=-S.cash;S.cash=0;S.hadDebt=true}
+  S.debt+=0;
+  if(!S.inv.length&&r.cust>0){S.rep=clamp(S.rep-1,0,100);r.empty=true}
+  S.inv.forEach(c=>c.days++);
+  // complaints from lemons
+  r.complaints=[];
+  S.pending=S.pending.filter(p=>{
+    if(p.due>S.day)return true;
+    S.stats.lemons++;
+    if(S.up.warranty){const c=Math.round(p.v*.08);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-1,0,100);r.complaints.push(`Warranty covered repairs on the ${p.n} (${fmt(c)}).`)}
+    else{const c=Math.round(p.v*.12);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-4,0,100);r.complaints.push(`The ${p.n} you sold broke down. You refunded ${fmt(c)} and your reputation took a hit.`)}
+    return false;
+  });
+  // events tick
+  r.news=[];
+  S.events.forEach(e=>e.left--);
+  S.events=S.events.filter(e=>{if(e.left<=0){r.news.push(`${EVENTS[e.i].n} is over.`);return false}return true});
+  const roll=Math.random();
+  if(roll<.16&&S.events.length<2){
+    const opts=EVENTS.map((e,i)=>i).filter(i=>!S.events.some(e=>e.i===i)&&(!EVENTS[i].rep||S.rep>=EVENTS[i].rep));
+    const i=pick(opts),d=EVENTS[i];S.events.push({i,left:d.d});r.news.push(`${d.n}: ${d.t} (${d.d} days)`);
+  }else if(roll<.2){
+    const k=pick(['fine','hail','estate']);
+    if(k==='fine'){const f=ri(150,400);S.cash=Math.max(0,S.cash-f);r.news.push(`🚔 A surprise inspection found some paperwork issues. Fine: ${fmt(f)}.`)}
+    else if(k==='hail'&&S.inv.length){S.inv.forEach(c=>c.cosm=Math.max(5,c.cosm-ri(8,20)));r.news.push('🌩️ A hailstorm dented the cars on your lot. Cosmetic condition dropped.')}
+    else if(k==='estate'){S.estate=true;r.news.push('🏚️ An estate sale put extra bargain cars on tomorrow\'s auction.')}
+  }
+  S.day++;
+  S.auction=genAuction(S);
+  if(S.estate){S.estate=false;for(let i=0;i<3;i++){const c=genCar(4,14);c.price=Math.round(c.price*.78/10)*10;c.id=S.nextId++;S.auction.unshift(c)}}
+  r.cash=S.cash;r.nw=netWorth();
+  S.days.unshift({day:S.day-1,rev:r.rev,profit:r.profit,costs:costs.total,sold:r.sold.length,nw:Math.round(r.nw)});S.days.length=Math.min(S.days.length,30);
+  r.ach=checkAch();
+  ui.busy=false;
+  if(S.debt>creditLimit()+1&&S.cash<dailyCosts().total){S.over=true;ui.modal='over'}
+  else if(!S.won&&netWorth()>=1000000){S.won=true;ui.modal='win'}
+  else ui.modal='summary';
+  save();render();
+}
+function checkAch(){
+  const got=[];for(const [id,n,d,f] of ACH){if(!S.ach[id]&&f(S)){S.ach[id]=S.day;got.push(`🏅 ${n}: ${d}`)}}return got;
+}
+
+/* ============================== RENDER ============================== */
+function carSVG(cls,color){
+  const sh={
+    economy:{b:[26,42],c:'28,26 36,11 86,11 94,26'}, sedan:{b:[26,42],c:'30,26 40,12 78,12 92,26'},
+    luxury:{b:[25,42],c:'28,25 40,11 84,11 98,25'}, suv:{b:[20,42],c:'24,20 30,6 94,6 102,20'},
+    van:{b:[20,42],c:'16,20 24,6 100,6 106,20'}, sport:{b:[28,42],c:'40,28 54,16 78,16 92,28'},
+    truck:{b:[26,42],c:'22,26 32,11 60,11 68,26'}
+  }[cls];
+  const pts=sh.c.split(' ').map(p=>p.split(',').map(Number)),cx=pts.reduce((t,p)=>t+p[0],0)/4,cy=pts.reduce((t,p)=>t+p[1],0)/4;
+  const bed=cls==='truck'?`<rect x="68" y="29" width="42" height="13" rx="2" fill="${color}"/><rect x="68" y="29" width="42" height="3" fill="#0003"/>`:'';
+  const w=cls==='truck'?66:cls==='van'?106:cls==='sport'?92:98;
+  return `<svg viewBox="0 0 120 56" xmlns="http://www.w3.org/2000/svg"><ellipse cx="60" cy="52" rx="50" ry="3" fill="#0006"/>
+  <polygon points="${sh.c}" fill="${color}"/>
+  <polygon points="${sh.c}" fill="#a5d8ff" transform="translate(${cx} ${cy}) scale(.78 .66) translate(${-cx} ${-cy})"/>
+  <rect x="${cls==='truck'?8:10}" y="${sh.b[0]}" width="${cls==='truck'?64:100}" height="${sh.b[1]-sh.b[0]}" rx="6" fill="${color}"/>${bed}
+  <rect x="${cls==='truck'?8:10}" y="${sh.b[1]-5}" width="${cls==='truck'?64:100}" height="5" fill="#0003"/>
+  <circle cx="30" cy="43" r="8" fill="#0f172a"/><circle cx="30" cy="43" r="3.5" fill="#94a3b8"/>
+  <circle cx="${cls==='truck'?98:88}" cy="43" r="8" fill="#0f172a"/><circle cx="${cls==='truck'?98:88}" cy="43" r="3.5" fill="#94a3b8"/></svg>`;
+}
+function bar(v,label){return `<div class="row small"><span class="mute">${label}</span><span>${Math.round(v)}</span></div><div class="bar"><i style="width:${clamp(v,0,100)}%;background:${barColor(v)}"></i></div>`}
+
+function statsHTML(){
+  const nw=netWorth();
+  return [['Day',S.day],['Cash',`<span class="${S.cash<500?'neg':''}">${fmt(S.cash)}</span>`],
+    ['Debt',`<span class="${S.debt>0?'neg':''}">${fmt(S.debt)}</span>`],
+    ['Net worth',`<span class="${nw>=0?'pos':'neg'}">${fmt(nw)}</span>`],
+    ['Reputation',Math.round(S.rep)+'/100'],['Lot',`${S.inv.length}/${capacity()}`],['Sold',S.stats.sold]]
+    .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+}
+function bannerHTML(){
+  return S.events.map(e=>`<div class="banner">${EVENTS[e.i].n} — ${EVENTS[e.i].t} <span class="mute">(${e.left} day${e.left>1?'s':''} left)</span></div>`).join('');
+}
+function auctionHTML(){
+  const full=S.inv.length>=capacity();
+  const cards=S.auction.map(c=>`
+   <div class="card">
+    <div class="car-art">${carSVG(c.cls,c.color)}</div>
+    <div class="row"><h3>${carName(c)}</h3><span class="tag">${CLS[c.cls].label}</span></div>
+    <div class="small mute">${c.miles.toLocaleString()} miles</div>
+    ${bar(c.cosm,'Looks')}
+    ${c.known?bar(c.mech,`Mechanical · ${mechLabel(c.mech)}`):`<div class="row small"><span class="mute">Mechanical</span><span>❓ unknown</span></div>`}
+    <div class="row"><span class="price">${fmt(c.price)}</span><span class="small mute">Est. retail ~${fmt(rawValue(c,c.cosm,c.known?c.mech:60)*demandMod(c.cls))}</span></div>
+    <div class="btns">${c.known?'':`<button data-act="inspect" data-id="${c.id}" ${S.cash<75?'disabled':''}>🔍 Inspect $75</button>`}
+    <button class="good" data-act="buy" data-id="${c.id}" ${full||S.cash<c.price?'disabled':''}>Buy</button></div>
+   </div>`).join('');
+  return `${bannerHTML()}<div class="row"><div class="section" style="margin-top:0">Today's auction</div><span class="mute small">Fresh cars every morning · lot ${S.inv.length}/${capacity()}</span></div>
+   <p class="mute small" style="margin-top:0">Auction prices assume an average engine. A mechanic check ($75) shows what's really under the hood — junkers are cheap to buy but costly to fix.</p>
+   <div class="grid">${cards}</div>`;
+}
+function lotHTML(){
+  if(!S.inv.length)return `${bannerHTML()}<div class="empty">Your lot is empty. Head to the <b>Auction</b> tab and buy something to sell.</div>`;
+  const cards=S.inv.map(c=>{
+    const ask=askPrice(c),mv=marketValue(c),basis=costBasis(c),prof=ask-basis;
+    const full=repairCost(c,90),quick=repairCost(c,Math.min(90,c.mech+20));
+    return `<div class="card">
+     <div class="car-art">${carSVG(c.cls,c.color)}</div>
+     <div class="row"><h3>${carName(c)}</h3><span class="tag">${CLS[c.cls].label}</span></div>
+     <div class="small mute">${c.miles.toLocaleString()} miles · ${c.days} day${c.days===1?'':'s'} on lot</div>
+     ${bar(c.cosm,'Looks')}${bar(c.mech,`Mechanical · ${mechLabel(c.mech)}`)}
+     <div class="kv"><span>You paid (incl. repairs)</span><span>${fmt(basis)}</span><span>Market value</span><span>${fmt(mv)}</span></div>
+     <div class="row"><span class="price">${fmt(ask)}</span><span class="small ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${fmt(prof)} if sold</span></div>
+     <div class="btns"><button class="sm" data-act="ask" data-id="${c.id}" data-v="-5">−5%</button><button class="sm" data-act="ask" data-id="${c.id}" data-v="-1">−1%</button>
+      <span class="small mute" style="align-self:center">${c.askPct}% of market</span>
+      <button class="sm" data-act="ask" data-id="${c.id}" data-v="1">+1%</button><button class="sm" data-act="ask" data-id="${c.id}" data-v="5">+5%</button></div>
+     <div class="btns">
+      <button class="sm" data-act="repair" data-id="${c.id}" data-v="${Math.min(90,c.mech+20)}" ${c.mech>=90||S.cash<quick?'disabled':''}>🔧 +20 · ${fmt(quick)}</button>
+      <button class="sm" data-act="repair" data-id="${c.id}" data-v="90" ${c.mech>=90||S.cash<full?'disabled':''}>🔧 Full · ${fmt(full)}</button>
+      <button class="sm" data-act="detail" data-id="${c.id}" ${c.cosm>=92||S.cash<detailCost(c)?'disabled':''}>✨ Detail · ${fmt(detailCost(c))}</button>
+      <button class="sm bad" data-act="wholesale" data-id="${c.id}">Wholesale ${fmt(rawValue(c)*.72)}</button></div>
+    </div>`}).join('');
+  return `${bannerHTML()}<div class="section" style="margin-top:0">Your lot (${S.inv.length}/${capacity()})</div>
+   <p class="mute small" style="margin-top:0">Price sets how fast cars sell. Around 100–115% of market is typical; higher prices lead to more haggling and more walk-aways.</p>
+   <div class="grid">${cards}</div>`;
+}
+function bizHTML(){
+  const u=S.up,costs=dailyCosts(),room=Math.max(0,Math.floor(creditLimit()-S.debt));
+  const item=(t,d,btn)=>`<div class="card"><div class="row"><h3>${t}</h3></div><div class="small mute">${d}</div><div class="btns">${btn}</div></div>`;
+  const lotNext=u.lot<5?LOT_COST[u.lot+1]:null,bayNext=u.bay<3?BAY_COST[u.bay+1]:null;
+  return `${bannerHTML()}
+  <div class="section" style="margin-top:0">Run the business</div>
+  <div class="grid">
+   ${item(`🏗️ Lot size: ${capacity()} cars`,'More space means more stock and more foot traffic (rent goes up too).',lotNext!=null?`<button class="pri" data-act="up" data-k="lot" ${S.cash<lotNext?'disabled':''}>Expand to ${LOT_CAP[u.lot+1]} · ${fmt(lotNext)}</button>`:'<button disabled>Max size</button>')}
+   ${item(`🔧 Service bay: level ${u.bay}`,`Repairs and detailing cost ${Math.round(repairMult()*100)}% of the normal price.`,bayNext!=null?`<button class="pri" data-act="up" data-k="bay" ${S.cash<bayNext?'disabled':''}>Upgrade · ${fmt(bayNext)}</button>`:'<button disabled>Max level</button>')}
+   ${item(`🧑‍💼 Sales team: ${u.sales}/5`,`Each salesperson brings more customers and closes better. ${fmt(SALES_WAGE)}/day wages.`,`<button class="pri" data-act="up" data-k="hire" ${u.sales>=5||S.cash<SALES_HIRE?'disabled':''}>Hire · ${fmt(SALES_HIRE)}</button><button data-act="up" data-k="fire" ${u.sales<1?'disabled':''}>Let one go</button>`)}
+   ${item('🌐 Website & online listings',`+2 customers a day. ${fmt(10)}/day upkeep.`,u.web?'<button disabled>✔ Live</button>':`<button class="pri" data-act="up" data-k="web" ${S.cash<WEB_COST?'disabled':''}>Launch · ${fmt(WEB_COST)}</button>`)}
+   ${item('🛡️ Warranty program','Buyers pay a bit more and trust you more. Lemon complaints cost less and hurt your reputation less. $25/day.',u.warranty?'<button disabled>✔ Active</button>':`<button class="pri" data-act="up" data-k="warranty" ${S.cash<WARR_COST?'disabled':''}>Launch · ${fmt(WARR_COST)}</button>`)}
+   <div class="card"><h3>📣 Advertising</h3><div class="small mute">Daily spend, charged each evening.</div>
+     <div class="btns" style="flex-direction:column">${AD.map((a,i)=>`<button class="${u.ad===i?'pri':''}" data-act="ad" data-v="${i}">${a.n} · ${fmt(a.c)}/day</button>`).join('')}</div></div>
+   <div class="card"><h3>🏦 Bank</h3><div class="kv"><span>Debt</span><span>${fmt(S.debt)}</span><span>Credit available</span><span>${fmt(room)}</span><span>Interest</span><span>0.2% a day</span></div>
+     <div class="btns"><button data-act="loan" data-v="1000">Borrow $1k</button><button data-act="loan" data-v="5000">Borrow $5k</button><button data-act="loan" data-v="25000">Borrow $25k</button></div>
+     <div class="btns"><button class="good" data-act="loan" data-v="-1000" ${S.debt<=0?'disabled':''}>Repay $1k</button><button class="good" data-act="loan" data-v="-${Math.max(1,Math.ceil(S.debt))}" ${S.debt<=0||S.cash<=0?'disabled':''}>Repay max</button></div>
+     <div class="small mute">Credit limit grows with the cash and cars you own. If a bad stretch pushes your debt past it, the bank calls it in.</div></div>
+   <div class="card"><h3>💵 Daily costs</h3><div class="kv"><span>Rent</span><span>${fmt(costs.rent)}</span><span>Wages</span><span>${fmt(costs.wages)}</span><span>Advertising</span><span>${fmt(costs.ad)}</span><span>Upkeep</span><span>${fmt(costs.other)}</span><span>Interest</span><span>${fmt(costs.interest)}</span><span><b>Total</b></span><span><b>${fmt(costs.total)}</b></span></div></div>
+  </div>`;
+}
+function ledgerHTML(){
+  const goals=RANKS.slice(1).map(([v,n])=>{const nw=netWorth(),pct=clamp(nw/v*100,0,100);return `<div class="row small"><span>${n}</span><span class="mute">${fmt(v)}</span></div><div class="bar"><i style="width:${pct}%;background:var(--amber)"></i></div>`}).join('<div style="height:6px"></div>');
+  const days=S.days.length?`<table><tr><th>Day</th><th>Sold</th><th>Revenue</th><th>Costs</th><th>Net worth</th></tr>${S.days.map(d=>`<tr><td>${d.day}</td><td>${d.sold}</td><td>${fmt(d.rev)}</td><td>${fmt(d.costs)}</td><td>${fmt(d.nw)}</td></tr>`).join('')}</table>`:'<div class="mute small">No days completed yet.</div>';
+  return `<div class="grid">
+   <div class="card"><h3>🎯 Road to Auto Mogul</h3>${goals}</div>
+   <div class="card"><h3>📊 Lifetime</h3><div class="kv"><span>Cars sold</span><span>${S.stats.sold}</span><span>Revenue</span><span>${fmt(S.stats.revenue)}</span><span>Car profit</span><span>${fmt(S.stats.profit)}</span><span>Best flip</span><span>${fmt(S.stats.best)}</span><span>Lemon complaints</span><span>${S.stats.lemons}</span></div></div>
+   <div class="card"><h3>🏅 Achievements</h3>${ACH.map(([id,n,d])=>`<div class="ach ${S.ach[id]?'':'lock'}"><span>${S.ach[id]?'🏅':'🔒'}</span><div><b>${n}</b><div class="small mute">${d}</div></div></div>`).join('')}</div>
+   <div class="card" style="grid-column:1/-1"><h3>📒 Recent days</h3>${days}</div>
+   <div class="card" style="grid-column:1/-1"><h3>📰 Log</h3><div class="small mute">${S.log.length?S.log.map(esc).join('<br>'):'Nothing yet.'}</div></div>
+  </div>`;
+}
+function dayModal(){
+  const h=ui.haggle,r=ui.report;let body='';
+  if(h){
+    const ask=askPrice(h.car),basis=costBasis(h.car),mv=marketValue(h.car);
+    const opts=[...new Set([.95,.9,.85].map(f=>Math.round(ask*f/10)*10).concat([Math.round((h.offer+ask)/2/10)*10]))].filter(p=>p>h.offer&&p<ask).sort((a,b)=>b-a);
+    body=`<div class="quote">${h.cu.e} <b>${h.cu.t}</b> is looking at the <b>${carName(h.car)}</b>.<br>${h.note||`"I'll give you ${fmt(h.offer)} for it."`}</div>
+    <div class="car-art" style="margin-bottom:8px">${carSVG(h.car.cls,h.car.color)}</div>
+    <div class="kv"><span>Your asking price</span><span>${fmt(ask)}</span><span>Market value</span><span>${fmt(mv)}</span><span>Your cost</span><span>${fmt(basis)}</span><span>Their offer</span><span><b>${fmt(h.offer)}</b> (${h.offer-basis>=0?'+':''}${fmt(h.offer-basis)})</span></div>
+    <div class="btns" style="margin-top:10px"><button class="good" data-act="h-accept">Accept ${fmt(h.offer)}</button></div>
+    <div class="small mute" style="margin:8px 0 4px">Or counter (a counter that's too high may scare them off${h.round?` — round ${h.round+1} of 3`:''}):</div>
+    <div class="btns">${opts.map(p=>`<button data-act="h-counter" data-v="${p}">Counter ${fmt(p)}</button>`).join('')||'<span class="small mute">No room to counter.</span>'}</div>
+    <div class="btns" style="margin-top:8px"><button class="bad" data-act="h-walk">Decline</button></div>`;
+  }
+  const f=ui.feed.slice(-8).reverse().map(x=>`<div>${esc(x)}</div>`).join('');
+  return `<div class="ov"><div class="modal"><h2>Day ${S.day} · lot is open</h2>
+   <div class="small mute">${r.cust-ui.queue.length-(h?0:0)} of ${r.cust} customers so far · ${r.sold.length} sold · ${fmt(r.rev)} in sales</div>${body}
+   <div class="feed">${f||'<span class="mute">Customers are arriving…</span>'}</div>
+   <div class="btns" style="margin-top:10px"><button data-act="staff">Let my staff handle the rest of today</button></div>
+   <label class="small mute" style="display:block;margin-top:8px"><input type="checkbox" data-act="autoset" ${S.settings.auto?'checked':''}> Always let staff haggle for me</label></div></div>`;
+}
+function summaryHTML(){
+  const r=ui.report,c=r.costs,net=r.profit-c.total;
+  return `<div class="ov"><div class="modal"><h2>Day ${S.day-1} wrap-up</h2>
+   <div class="kv"><span>Customers</span><span>${r.cust}</span><span>Cars sold</span><span>${r.sold.length}</span><span>Sales</span><span>${fmt(r.rev)}</span><span>Car profit</span><span class="${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</span>
+   <span>Rent &amp; wages</span><span>${fmt(c.rent+c.wages)}</span><span>Advertising &amp; upkeep</span><span>${fmt(c.ad+c.other)}</span><span>Interest</span><span>${fmt(c.interest)}</span>
+   <span><b>Day result</b></span><span class="${net>=0?'pos':'neg'}"><b>${net>=0?'+':''}${fmt(net)}</b></span></div>
+   ${r.empty?'<div class="banner" style="margin-top:10px">Your lot was empty, and customers noticed. Keep it stocked!</div>':''}
+   ${r.complaints.map(x=>`<div class="banner" style="margin-top:10px">⚠️ ${esc(x)}</div>`).join('')}
+   ${r.news.map(x=>`<div class="banner" style="margin-top:10px;background:#0c2a4a;border-color:#1e5a99;color:#bfdbfe">${esc(x)}</div>`).join('')}
+   ${r.ach.map(x=>`<div class="banner" style="margin-top:10px;background:#052e1c;border-color:#166534;color:#bbf7d0">${esc(x)}</div>`).join('')}
+   <div class="btns" style="margin-top:14px"><button class="pri" data-act="close">On to day ${S.day}</button></div></div></div>`;
+}
+function helpHTML(){
+  return `<div class="ov"><div class="modal"><h2>How to play</h2>
+   <p>You run a used car lot. Your goal: build it into an <b>Auto Mogul</b> empire worth <b>$1,000,000</b>.</p>
+   <ol style="padding-left:1.2rem;margin:0 0 10px"><li><b>Buy</b> cars at the <b>Auction</b>. Prices are based on an average engine, so check the mechanic's report ($75) on anything pricey.</li>
+   <li><b>Fix up</b> cars in <b>My Lot</b>: repairs raise mechanical condition and detailing fixes the looks. Both lift the resale value.</li>
+   <li><b>Set prices</b> as a % of market value. Higher means more profit but more haggling and walk-aways.</li>
+   <li><b>Open the lot.</b> Customers arrive and make offers. Accept, counter, or decline, or let your staff handle it.</li>
+   <li>Each night you pay rent, wages and ads. Use profits to <b>expand</b>, hire, advertise and build your reputation in <b>Business</b>.</li></ol>
+   <p class="small mute">Watch out for lemons (sold cars that break down hurt your reputation), market swings like gas prices, and debt. If debt outgrows your credit, the bank takes the keys. Your game saves automatically in this browser.</p>
+   <div class="btns"><button class="pri" data-act="close">Let's go</button></div></div></div>`;
+}
+function menuHTML(){
+  return `<div class="ov"><div class="modal"><h2>${esc(S.name)}</h2>
+   <div class="kv"><span>Difficulty</span><span>${DIFF[S.diff].label}</span><span>Day</span><span>${S.day}</span><span>Rank</span><span>${rankName()}</span></div>
+   <div class="btns" style="margin-top:14px"><button data-act="close">Back to the lot</button><button class="bad" data-act="newgame">Start over</button></div>
+   <p class="small mute" style="margin-top:14px">Progress is saved in this browser after every day.</p></div></div>`;
+}
+function startHTML(){
+  return `<div class="ov"><div class="modal"><h2>🚗 Lot Boss</h2><p class="mute" style="margin-top:0">Used Car Tycoon. Start with a little gravel lot and a lot of hustle.</p>
+   <label class="small mute">Name your dealership</label>
+   <input id="nm" value="" maxlength="28" placeholder="e.g. Honest Abe's Autos" style="width:100%;padding:.6rem;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:inherit;margin:4px 0 12px">
+   <label class="small mute">Difficulty</label>
+   <div class="btns" id="diffs" style="margin:4px 0 14px">${Object.entries(DIFF).map(([k,d])=>`<button data-act="diff" data-v="${k}" class="${k==='normal'?'pri':''}">${d.label}<br><span class="small">${fmt(d.cash)} start</span></button>`).join('')}</div>
+   <button class="pri" style="width:100%" data-act="begin">Open for business</button></div></div>`;
+}
+function overHTML(){
+  return `<div class="ov"><div class="modal"><h2>🏚️ The bank closed you down</h2><p>Your debt of ${fmt(S.debt)} outgrew what the bank would allow and the lot was repossessed. You lasted <b>${S.day-1} days</b> and sold <b>${S.stats.sold}</b> cars.</p>
+   <p class="mute small">Tips: avoid overpaying at auction, inspect expensive cars, keep the lot stocked, and don't borrow more than you can sell your way out of.</p>
+   <div class="btns"><button class="pri" data-act="newgame">Try again</button></div></div></div>`;
+}
+function winHTML(){
+  return `<div class="ov"><div class="modal"><h2>🏆 Auto Mogul!</h2><p>${esc(S.name)} is now worth over <b>$1,000,000</b>. You did it in <b>${S.day-1} days</b> and ${S.stats.sold} cars sold.</p>
+   <p class="mute small">Keep playing as long as you like. Can you reach $5M?</p><div class="btns"><button class="pri" data-act="close">Keep building</button><button data-act="newgame">New game</button></div></div></div>`;
+}
+function render(){
+  const modal=document.getElementById('modal');
+  if(!S){modal.innerHTML=startHTML();return}
+  document.getElementById('dname').textContent=S.name;
+  document.getElementById('rank').textContent=rankName();
+  document.getElementById('stats').innerHTML=statsHTML();
+  document.getElementById('tabs').innerHTML=[['auction','🏷️ Auction'],['lot',`🚗 Lot (${S.inv.length})`],['biz','🏢 Biz'],['ledger','📒 Stats']]
+    .map(([k,l])=>`<button class="${ui.tab===k?'on':''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
+  const y=window.scrollY;
+  document.getElementById('view').innerHTML={auction:auctionHTML,lot:lotHTML,biz:bizHTML,ledger:ledgerHTML}[ui.tab]();
+  const cost=dailyCosts().total;
+  document.getElementById('dockinfo').innerHTML=`Tonight's bills: <b>${fmt(cost)}</b><br>${S.inv.length?`${S.inv.length} car${S.inv.length>1?'s':''} for sale`:'<span class="neg">No cars on the lot!</span>'}`;
+  document.getElementById('openbtn').disabled=ui.busy||!!S.over;
+  modal.innerHTML={day:dayModal,summary:summaryHTML,help:helpHTML,menu:menuHTML,over:overHTML,win:winHTML}[ui.modal]?.()||'';
+  window.scrollTo(0,y);
+}
+
+/* ============================== EVENTS ============================== */
+let pendingDiff='normal';
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled||b.type==='checkbox')return;
+  const a=b.dataset.act,id=+b.dataset.id,v=b.dataset.v;
+  if(a==='diff'){pendingDiff=v;document.querySelectorAll('#diffs button').forEach(x=>x.classList.toggle('pri',x===b));return}
+  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff);ui.modal='help';save();render();return}
+  if(!S)return;
+  switch(a){
+    case 'tab':ui.tab=v;break;
+    case 'inspect':inspect(id);break;
+    case 'buy':buy(id);break;
+    case 'ask':setAsk(id,+v);break;
+    case 'repair':doRepair(id,+v);break;
+    case 'detail':doDetail(id);break;
+    case 'wholesale':wholesale(id);break;
+    case 'up':upgrade(b.dataset.k);break;
+    case 'ad':S.up.ad=+v;break;
+    case 'loan':loan(+v);break;
+    case 'open':startDay();return;
+    case 'h-accept':haggleAct('accept');return;
+    case 'h-counter':haggleAct('counter',+v);return;
+    case 'h-walk':haggleAct('walk');return;
+    case 'staff':staffHandle();return;
+    case 'close':ui.modal=null;break;
+    case 'help':if(!ui.busy)ui.modal='help';break;
+    case 'menu':if(!ui.busy)ui.modal='menu';break;
+    case 'newgame':if(S.over||confirm('Start over? Your current game will be lost.')){localStorage.removeItem(SAVE_KEY);S=null;ui.modal=null;ui.busy=false;ui.tab='auction';render();return}break;
+  }
+  if(a!=='ask'||true){const ach=checkAch();ach.forEach(x=>toast(x));save()}
+  render();
+});
+document.addEventListener('change',e=>{if(e.target.dataset.act==='autoset'){S.settings.auto=e.target.checked;save()}});
+S=load();
+if(S&&S.over){localStorage.removeItem(SAVE_KEY);S=null}
+render();
+window.__lotboss={get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
+</script>
+</body>
+</html>
