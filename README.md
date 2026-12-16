@@ -9,4 +9,4 @@ Pure HTML/CSS/JS in one file (`index.html`), no build step, progress saved in `l
 
 ## Hosting on GitHub Pages
 Settings → Pages → Deploy from a branch → `main` / `(root)`. It will be live at
-`https://mikewolfy.github.io/car-store-game/`.
+`https://used-cars-game.michaelwolfgang.com/`.
