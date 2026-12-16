@@ -8,5 +8,5 @@ and a warranty program. Ride out market swings, avoid lemons and debt, and grow 
 Pure HTML/CSS/JS in one file (`index.html`), no build step, progress saved in `localStorage`.
 
 ## Hosting on GitHub Pages
-Settings → Pages → Deploy from a branch → `main` / `(root)`. It will be live at
+Settings → Pages → Deploy from a branch → `main` / `/docs` (the game lives in `docs/index.html`). It will be live at
 `https://used-cars-game.michaelwolfgang.com/`.
