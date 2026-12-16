@@ -27,7 +27,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.96);backdrop-f
 .stat b{display:block;font-size:1.05rem}
 .stat span{font-size:.7rem;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
 .neg{color:var(--red)}.pos{color:var(--green)}
-nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:8px}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-bottom:8px}
 nav.tabs button{white-space:nowrap;padding:.45rem .2rem;font-size:.82rem;background:transparent;border:1px solid var(--line)}
 nav.tabs button.on{background:var(--amber);color:#1f1300;border-color:var(--amber)}
 main{padding:14px 0 110px}
@@ -107,7 +107,8 @@ const CUSTOMERS = [
  {t:'Family',e:'👨‍👩‍👧',cls:['suv','van','sedan'],b:[8000,30000],w:4},
  {t:'Contractor',e:'👷',cls:['truck'],b:[9000,38000],w:2},
  {t:'Enthusiast',e:'🏁',cls:['sport'],b:[10000,40000],w:2},
- {t:'Executive',e:'🕴️',cls:['luxury','suv'],b:[20000,75000],w:1.5,minRep:45},
+ {t:'Executive',e:'🕴️',cls:['luxury','suv'],b:[20000,75000],w:1.5,minRep:45,minLot:1},
+ {t:'Weekend splurger',e:'💸',cls:['luxury','sport'],b:[7000,20000],w:1.2},
  {t:'Bargain hunter',e:'🪙',cls:null,b:[1500,6500],w:3}
 ];
 const AD = [
@@ -125,7 +126,10 @@ const EVENTS = [
  {n:'📺 Local news feature',t:'The lot got a nice mention on the evening news.',d:3,cust:1.5,rep:55},
  {n:'☀️ Convertible weather',t:'Sports cars are flying off lots.',d:5,m:{sport:1.15}},
  {n:'🛠️ Contractor boom',t:'Everyone is building something. Trucks are in demand.',d:6,m:{truck:1.15}},
- {n:'🎓 Back to school',t:'Students are shopping for cheap wheels.',d:6,m:{economy:1.1,sedan:1.05},cust:1.2}
+ {n:'🎓 Back to school',t:'Students are shopping for cheap wheels.',d:6,m:{economy:1.1,sedan:1.05},cust:1.2},
+ {n:'🏭 Chip shortage',t:'New cars are scarce, so used inventory is tight and pricey at auction.',d:8,sall:.8,all:1.05},
+ {n:'🚙 Lease returns flood in',t:'Late-model sedans, SUVs and luxury cars are plentiful at auction.',d:6,s:{sedan:1.25,suv:1.25,luxury:1.15}},
+ {n:'🚚 Fleet sell-off',t:'Companies are dumping work trucks and vans. Bargains at auction.',d:5,s:{truck:1.3,van:1.25}}
 ];
 const ACH = [
  ['first','First sale','Sell your first car',s=>s.stats.sold>=1],
@@ -143,6 +147,19 @@ const ACH = [
  ['nw1m','Auto Mogul','Reach $1,000,000 net worth',s=>netWorth(s)>=1000000]
 ];
 const RANKS=[[0,'Curb-side hustler'],[15000,'Lot owner'],[40000,'Local dealer'],[120000,'Regional dealer'],[400000,'Dealership group'],[1000000,'Auto Mogul 🏆']];
+const MARKETS={
+ town:{label:'Small town',emoji:'🌾',rent:.7,cust:.75,budget:.9,maxComp:2,startComp:1,bias:{truck:1.08,suv:1.03,luxury:.9,sport:.95},w:{Contractor:2,Family:1.2,Executive:.4,Student:.6},desc:'Cheap rent and few rivals, but fewer customers. Trucks sell well.'},
+ suburb:{label:'Suburb',emoji:'🏡',rent:1,cust:1,budget:1,maxComp:3,startComp:2,bias:{van:1.06,suv:1.05,sedan:1.02},w:{Family:1.6},desc:'A balanced market full of families. A few rivals nearby.'},
+ city:{label:'Big city',emoji:'🏙️',rent:1.5,cust:1.3,budget:1.1,maxComp:5,startComp:3,bias:{luxury:1.08,sport:1.05,truck:.92,suv:.97,economy:1.04},w:{Executive:1.8,Student:1.6,Contractor:.5},desc:'Lots of customers with deep pockets, but pricey rent and crowded with rivals.'}
+};
+const TIERS=['Corner lot','Used car lot','Dealership','Auto center','Superstore','Auto group'];
+const ECON={normal:{label:'Steady economy',icon:'➡️',d:1,c:1,s:0,credit:1},boom:{label:'Economic upturn',icon:'📈',d:1.1,c:1.2,s:-.05,credit:1.15},slump:{label:'Economic downturn',icon:'📉',d:.88,c:.78,s:.15,credit:.8}};
+const COMP_TYPES=[
+ {k:'discount',label:'Discount lot',cls:['economy','sedan','van'],price:.93,str:[.6,1],w:3,names:["Cheap Charlie's","Budget Wheels","Penny Autos","Honest Joe's"]},
+ {k:'premium',label:'Premium dealer',cls:['luxury','sport','suv'],price:1.03,str:[.8,1.2],w:2,names:['Prestige Motors','Elite Auto Gallery','Summit Luxury Cars']},
+ {k:'truck',label:'Truck & SUV outlet',cls:['truck','suv','van'],price:.98,str:[.7,1.1],w:2,names:['Rugged Rides','Big Rig Auto','Workhorse Motors']},
+ {k:'mega',label:'Mega-lot',cls:null,price:.96,str:[1.3,2],w:1,names:['AutoMegaMart','Car Planet','Wheel World']}
+];
 const DIFF={easy:{cash:15000,label:'Easy'},normal:{cash:10000,label:'Normal'},hard:{cash:6000,label:'Hard'}};
 
 /* ============================== STATE ============================== */
@@ -153,18 +170,45 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=n=>(n<0?'-':'')+'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function newState(name,diff){
-  const s={v:1,name:name||'Lot Boss Motors',diff,day:1,cash:DIFF[diff].cash,debt:0,rep:40,
+function newState(name,diff,market='suburb'){
+  const s={v:1,market,econ:{phase:'normal',left:ri(20,35)},mk:{},comp:[],name:name||'Lot Boss Motors',diff,day:1,cash:DIFF[diff].cash,debt:0,rep:40,
     inv:[],auction:[],up:{lot:0,bay:0,sales:0,ad:0,web:0,warranty:0},events:[],pending:[],log:[],nextId:1,
     stats:{sold:0,profit:0,best:0,revenue:0,lemons:0},ach:{},hadDebt:false,won:false,days:[],settings:{auto:false}};
-  s.auction=genAuction(s);
+  initMarket(s);
   return s;
+}
+function initMarket(s){
+  for(const c in CLS)if(!s.mk[c])s.mk[c]={d:1,s:1};
+  if(!s.market)s.market='suburb';
+  if(!s.econ)s.econ={phase:'normal',left:ri(20,35)};
+  if(!s.comp)s.comp=[];
+  if(s.comp.length===0&&!s.compInit){s.compInit=1;for(let i=0;i<MARKETS[s.market].startComp;i++)s.comp.push(genComp(s))}
+}
+function genComp(s){
+  const used=s.comp.map(c=>c.name);let tot=COMP_TYPES.reduce((t,x)=>t+x.w,0),r=Math.random()*tot,t=COMP_TYPES[0];
+  for(const x of COMP_TYPES){r-=x.w;if(r<=0){t=x;break}}
+  const names=t.names.filter(n=>!used.includes(n));
+  return {name:names.length?pick(names):pick(t.names)+' II',k:t.k,label:t.label,cls:t.cls,price:t.price,str:+rnd(t.str[0],t.str[1]).toFixed(2),war:0};
 }
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 function load(){try{const j=localStorage.getItem(SAVE_KEY);if(j){const s=JSON.parse(j);if(s&&s.v===1)return s}}catch(e){}return null}
 
 /* ============================== CAR MATH ============================== */
-function demandMod(cls,s=S){let m=1;for(const e of s.events){const d=EVENTS[e.i];m*=(d.all||1)*((d.m&&d.m[cls])||1)}return m}
+function eventDemand(cls){let m=1;for(const e of S.events){const d=EVENTS[e.i];m*=(d.all||1)*((d.m&&d.m[cls])||1)}return m}
+function eventSupply(cls){let m=1;for(const e of S.events){const d=EVENTS[e.i];m*=(d.sall||1)*((d.s&&d.s[cls])||1)}return m}
+const supplyOf=cls=>S.mk[cls].s*eventSupply(cls);
+const demandOf=cls=>S.mk[cls].d*eventDemand(cls)*ECON[S.econ.phase].d*(MARKETS[S.market].bias[cls]||1);
+const compPressure=cls=>S.comp.reduce((t,c)=>t+(c.cls?(c.cls.includes(cls)?c.str:0):c.str*.6),0);
+function compPriceFactor(cls){let m=1;for(const c of S.comp)if(!c.cls||c.cls.includes(cls))m=Math.min(m,c.price*(c.war>0?.93:1));return 1-(1-m)*.4}
+/* retail price index: demand vs. supply. Wholesale (auction) reacts more to supply and to rivals bidding. */
+const demandMod=cls=>clamp(Math.sqrt(demandOf(cls)/supplyOf(cls)),.7,1.35);
+const wholesaleIdx=cls=>clamp(Math.pow(demandOf(cls),.3)/Math.pow(supplyOf(cls),.8)*(1+.025*compPressure(cls)),.6,1.5);
+function pickModel(){
+  const w=MODELS.map(m=>Math.pow(supplyOf(m[1]),1.5));let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<MODELS.length;i++){r-=w[i];if(r<=0)return MODELS[i]}return MODELS[0];
+}
+const supplyLabel=cls=>{const v=supplyOf(cls);return v>1.12?'Glut':v<.88?'Tight':'Normal'};
+const demandLabel=cls=>{const v=demandOf(cls);return v>1.08?'Hot':v<.93?'Cold':'Normal'};
 function rawValue(c,cosm=c.cosm,mech=c.mech){
   const age=YEAR-c.year, base=c.msrp*Math.pow(CLS[c.cls].dep,age);
   const miles=clamp(1-(c.miles-12000*age)/220000,.72,1.12);
@@ -176,15 +220,15 @@ const askPrice=c=>Math.max(500,Math.round(marketValue(c)*c.askPct/100/10)*10);
 const costBasis=c=>c.cost+c.repairs;
 const carName=c=>`${c.year} ${c.name}`;
 function genCar(minAge=2,maxAge=14,cheap=false){
-  const [name,cls,msrp]=pick(MODELS), age=ri(minAge,maxAge);
+  const [name,cls,msrp]=pickModel(), age=ri(minAge,maxAge);
   const miles=Math.round(age*12000*rnd(.6,1.4)/100)*100+ri(500,6000);
   const r=Math.random(), mech=r<.2?ri(12,40):r<.75?ri(40,75):ri(75,96);
   const c={id:0,name,cls,msrp,year:YEAR-age,miles,color:pick(COLORS),cosm:ri(22,92),mech,known:false,cost:0,repairs:0,askPct:112,days:0};
-  c.price=Math.round(rawValue(c,c.cosm,60)*rnd(.8,1.08)/10)*10;
+  c.price=Math.round(rawValue(c,c.cosm,60)*rnd(.8,1.08)*wholesaleIdx(cls)/10)*10;
   return c;
 }
 function genAuction(s){
-  const n=6+s.up.lot, out=[];
+  const n=Math.max(5,6+s.up.lot-Math.floor(s.comp.reduce((t,c)=>t+c.str,0)/1.5)), out=[];
   for(let i=0;i<n;i++){const c=genCar(i<2?8:2,i<2?15:14);c.id=s.nextId++;out.push(c)}
   return out;
 }
@@ -194,10 +238,11 @@ const barColor=v=>v<35?'#ef4444':v<60?'#f59e0b':'#34d399';
 /* ============================== BUSINESS MATH ============================== */
 const invValue=s=>s.inv.reduce((t,c)=>t+marketValue(c),0);
 function netWorth(s=S){return s.cash+invValue(s)*.9-s.debt}
+const tier=()=>TIERS[S.up.lot];
 const capacity=()=>LOT_CAP[S.up.lot];
-const creditLimit=()=>5000+.5*(S.cash+invValue(S));
+const creditLimit=()=>(5000+.5*(S.cash+invValue(S)))*ECON[S.econ.phase].credit;
 function dailyCosts(){
-  const rent=30+capacity()*10, wages=S.up.sales*SALES_WAGE, ad=AD[S.up.ad].c,
+  const rent=Math.round((30+capacity()*10)*MARKETS[S.market].rent), wages=S.up.sales*SALES_WAGE, ad=AD[S.up.ad].c,
     other=(S.up.warranty?25:0)+(S.up.web?10:0)+S.up.bay*20, interest=Math.round(S.debt*.002);
   return {rent,wages,ad,other,interest,total:rent+wages+ad+other+interest};
 }
@@ -207,14 +252,14 @@ const detailCost=c=>Math.round((60+c.msrp/400)*repairMult()/5)*5;
 function rankName(){const nw=netWorth();let r=RANKS[0][1];for(const [v,n] of RANKS)if(nw>=v)r=n;return r}
 function eventCustMult(){let m=1;for(const e of S.events)m*=EVENTS[e.i].cust||1;return m}
 function customerCount(){
-  const n=1.5+S.rep/30+AD[S.up.ad].b+S.up.sales*.8+S.up.web*2+capacity()/6+rnd(0,2.5);
-  return clamp(Math.round(n*eventCustMult()),1,32);
+  const n=(2.2+S.rep/30+AD[S.up.ad].b+S.up.sales*.8+S.up.web*2+capacity()/6+rnd(0,2.5))*MARKETS[S.market].cust*ECON[S.econ.phase].c;
+  return clamp(Math.round(n*eventCustMult()),1,36);
 }
 function genCustomer(){
-  const pool=CUSTOMERS.filter(c=>!c.minRep||S.rep>=c.minRep);
-  let tot=pool.reduce((t,c)=>t+c.w,0),r=Math.random()*tot,t=pool[0];
-  for(const c of pool){r-=c.w;if(r<=0){t=c;break}}
-  return {...t,budget:Math.round(rnd(t.b[0],t.b[1])/100)*100};
+  const M=MARKETS[S.market],pool=CUSTOMERS.filter(c=>(!c.minRep||S.rep>=c.minRep)&&(!c.minLot||S.up.lot>=c.minLot)),wt=c=>c.w*(M.w[c.t]||1);
+  let tot=pool.reduce((t,c)=>t+wt(c),0),r=Math.random()*tot,t=pool[0];
+  for(const c of pool){r-=wt(c);if(r<=0){t=c;break}}
+  return {...t,budget:Math.round(rnd(t.b[0],t.b[1])*M.budget/100)*100};
 }
 function pickCar(cu){
   const opts=S.inv.filter(c=>{
@@ -228,7 +273,7 @@ function pickCar(cu){
 }
 function maxPay(cu,car){
   const bonus=1+S.up.sales*.015+(S.up.warranty?.03:0)+(S.rep-50)/600;
-  return Math.min(marketValue(car)*rnd(.88,1.08)*bonus,cu.budget*1.15);
+  return Math.min(marketValue(car)*rnd(.88,1.08)*bonus*compPriceFactor(car.cls),cu.budget*1.15);
 }
 
 /* ============================== ACTIONS ============================== */
@@ -248,7 +293,7 @@ function buy(id){
   if(S.inv.length>=capacity())return toast('Your lot is full. Sell something or expand.');
   if(S.cash<c.price)return toast("You can't afford that one.");
   S.cash-=c.price;c.cost=c.price;c.known=true;c.days=0;
-  S.auction.splice(i,1);S.inv.push(c);
+  S.auction.splice(i,1);S.inv.push(c);S.mk[c.cls].s=Math.max(.6,S.mk[c.cls].s-.012);
   toast(`Bought the ${carName(c)} for ${fmt(c.price)}`);
 }
 function doRepair(id,target){
@@ -285,13 +330,17 @@ function startDay(){
   if(ui.busy||S.over)return;
   ui.busy=true;ui.auto=!!S.settings.auto;ui.feed=[];ui.haggle=null;
   const n=customerCount();ui.queue=Array.from({length:n},genCustomer);
-  ui.report={cust:n,sold:[],walk:0,nomatch:0,rev:0,profit:0};
+  ui.report={cust:n,sold:[],walk:0,nomatch:0,lost:0,rev:0,profit:0};
   ui.modal='day';runQueue();
 }
 function feed(t){ui.feed.push(t)}
 function runQueue(){
   while(ui.queue.length){
-    const cu=ui.queue.shift(),car=pickCar(cu);
+    const cu=ui.queue.shift();
+    const tcls=cu.cls?pick(cu.cls):pick(Object.keys(CLS)),P=compPressure(tcls);
+    if(Math.random()<clamp(P/(P+6)*(1.3-S.rep/200)*(1-.04*S.up.lot),0,.6)){
+      const rv=pick(S.comp.filter(c=>!c.cls||c.cls.includes(tcls)));ui.report.lost++;feed(`${cu.e} ${cu.t} went to ${rv?rv.name:'a rival lot'} down the road instead.`);continue}
+    const car=pickCar(cu);
     if(!car){ui.report.nomatch++;feed(`${cu.e} ${cu.t} browsed but found nothing they liked.`);continue}
     const ask=askPrice(car),mp=maxPay(cu,car);
     if(ask<=mp){feed(`${cu.e} ${cu.t} loved the ${carName(car)} and paid the asking price!`);sell(car,ask,cu);continue}
@@ -365,6 +414,7 @@ function endDay(){
     else if(k==='hail'&&S.inv.length){S.inv.forEach(c=>c.cosm=Math.max(5,c.cosm-ri(8,20)));r.news.push('🌩️ A hailstorm dented the cars on your lot. Cosmetic condition dropped.')}
     else if(k==='estate'){S.estate=true;r.news.push('🏚️ An estate sale put extra bargain cars on tomorrow\'s auction.')}
   }
+  marketTick(r);
   S.day++;
   S.auction=genAuction(S);
   if(S.estate){S.estate=false;for(let i=0;i<3;i++){const c=genCar(4,14);c.price=Math.round(c.price*.78/10)*10;c.id=S.nextId++;S.auction.unshift(c)}}
@@ -376,6 +426,20 @@ function endDay(){
   else if(!S.won&&netWorth()>=1000000){S.won=true;ui.modal='win'}
   else ui.modal='summary';
   save();render();
+}
+function marketTick(r){
+  const e=S.econ,E=ECON;e.left--;
+  if(e.left<=0){
+    if(e.phase==='normal'){e.phase=Math.random()<.5?'boom':'slump';e.left=ri(14,28)}else{e.phase='normal';e.left=ri(18,35)}
+    r.news.push(e.phase==='boom'?'📈 The economy is picking up: more buyers, higher prices, and banks are lending more freely.':e.phase==='slump'?'📉 The economy is sliding into a downturn: fewer buyers, softer prices, tighter credit. Repossessed cars will flood auctions.':'➡️ The economy has settled back to normal.');
+  }
+  const tgt=1+E[e.phase].s;
+  for(const c in CLS){const m=S.mk[c];m.d=clamp(m.d+(1-m.d)*.08+rnd(-.04,.04),.7,1.4);m.s=clamp(m.s+(tgt-m.s)*.08+rnd(-.05,.05),.6,1.5)}
+  const M=MARKETS[S.market];
+  S.comp.forEach(c=>{if(c.war>0){c.war--;if(!c.war)r.news.push(`${c.name}'s price war is over.`)}c.str=clamp(c.str+rnd(-.03,.03)+(e.phase==='slump'?-.01:e.phase==='boom'?.01:0),.4,2.4)});
+  if(S.comp.length&&Math.random()<.04){const c=pick(S.comp);if(!c.war){c.war=4;r.news.push(`⚔️ ${c.name} launched a price war. Buyers expect lower prices for a few days.`)}}
+  if(e.phase==='slump'&&S.comp.length&&Math.random()<.05){S.comp.sort((a,b)=>a.str-b.str);const c=S.comp.shift();r.news.push(`🪧 ${c.name} closed its doors in the downturn.`)}
+  else if(S.comp.length<M.maxComp&&Math.random()<(e.phase==='boom'?.05:.015)+(S.rep>70?.015:0)){const c=genComp(S);S.comp.push(c);r.news.push(`🏁 New rival: ${c.name} (${c.label}) opened nearby.`)}
 }
 function checkAch(){
   const got=[];for(const [id,n,d,f] of ACH){if(!S.ach[id]&&f(S)){S.ach[id]=S.day;got.push(`🏅 ${n}: ${d}`)}}return got;
@@ -411,14 +475,15 @@ function statsHTML(){
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 function bannerHTML(){
-  return S.events.map(e=>`<div class="banner">${EVENTS[e.i].n} — ${EVENTS[e.i].t} <span class="mute">(${e.left} day${e.left>1?'s':''} left)</span></div>`).join('');
+  const ec=ECON[S.econ.phase];
+  return (S.econ.phase!=='normal'?`<div class="banner" style="background:${S.econ.phase==='boom'?'#052e1c;border-color:#166534;color:#bbf7d0':'#450a0a;border-color:#991b1b;color:#fecaca'}">${ec.icon} ${ec.label}. See the Market tab.</div>`:'')+S.events.map(e=>`<div class="banner">${EVENTS[e.i].n} — ${EVENTS[e.i].t} <span class="mute">(${e.left} day${e.left>1?'s':''} left)</span></div>`).join('');
 }
 function auctionHTML(){
   const full=S.inv.length>=capacity();
   const cards=S.auction.map(c=>`
    <div class="card">
     <div class="car-art">${carSVG(c.cls,c.color)}</div>
-    <div class="row"><h3>${carName(c)}</h3><span class="tag">${CLS[c.cls].label}</span></div>
+    <div class="row"><h3>${carName(c)}</h3><span class="tag">${CLS[c.cls].label}${supplyOf(c.cls)>1.12?' · 📉 glut':supplyOf(c.cls)<.88?' · 📈 scarce':''}</span></div>
     <div class="small mute">${c.miles.toLocaleString()} miles</div>
     ${bar(c.cosm,'Looks')}
     ${c.known?bar(c.mech,`Mechanical · ${mechLabel(c.mech)}`):`<div class="row small"><span class="mute">Mechanical</span><span>❓ unknown</span></div>`}
@@ -454,6 +519,24 @@ function lotHTML(){
   return `${bannerHTML()}<div class="section" style="margin-top:0">Your lot (${S.inv.length}/${capacity()})</div>
    <p class="mute small" style="margin-top:0">Price sets how fast cars sell. Around 100–115% of market is typical; higher prices lead to more haggling and more walk-aways.</p>
    <div class="grid">${cards}</div>`;
+}
+function marketHTML(){
+  const ec=ECON[S.econ.phase],M=MARKETS[S.market];
+  const rows=Object.keys(CLS).map(c=>{
+    const idx=demandMod(c),pct=Math.round((idx-1)*100),P=compPressure(c),sl=supplyLabel(c),dl=demandLabel(c);
+    const tip=sl==='Glut'?'Cheap to stock':sl==='Tight'?'Pricey to stock':dl==='Hot'?'Strong sellers':dl==='Cold'?'Slow sellers':'';
+    return `<tr><td>${CLS[c].label}</td><td class="${sl==='Glut'?'pos':sl==='Tight'?'neg':''}">${sl}</td><td class="${dl==='Hot'?'pos':dl==='Cold'?'neg':''}">${dl}</td><td class="${pct>=0?'pos':'neg'}">${pct>=0?'▲':'▼'} ${Math.abs(pct)}%</td><td>${P>0?'●'.repeat(Math.min(5,Math.ceil(P*1.5))):'–'}</td><td class="small mute">${tip}</td></tr>`}).join('');
+  const comps=S.comp.length?S.comp.map(c=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><b>${esc(c.name)}</b> <span class="tag">${c.label}</span>${c.war>0?' <span class="tag" style="background:#7f1d1d;color:#fecaca">price war</span>':''}<div class="small mute">${c.cls?c.cls.map(x=>CLS[x].label).join(', '):'All types'} · ${c.price<.97?'undercuts you':c.price>1?'prices high':'fair prices'}</div></div><div style="min-width:80px"><div class="bar"><i style="width:${Math.min(100,c.str/2.4*100)}%;background:var(--blue)"></i></div><div class="small mute" style="text-align:right">strength</div></div></div>`).join(''):'<div class="mute small">No rivals nearby right now. Enjoy it while it lasts.</div>';
+  return `${bannerHTML()}<div class="grid">
+   <div class="card"><h3>${ec.icon} ${ec.label}</h3><div class="small mute">${S.econ.phase==='boom'?'Upturn: customers spend more and show up more, prices rise, banks lend more, and rivals tend to open new lots.':S.econ.phase==='slump'?'Downturn: fewer customers, softer prices and a tighter credit limit. More cars hit auctions and weak rivals close.':'Business as usual. Cycles of upturn and downturn arrive every few weeks, so keep a cash cushion.'}</div>
+    <div class="kv"><span>Customer traffic</span><span>${Math.round(ec.c*100)}%</span><span>Prices</span><span>${Math.round(ec.d*100)}%</span><span>Credit limit</span><span>${Math.round(ec.credit*100)}%</span></div></div>
+   <div class="card"><h3>${M.emoji} ${M.label} · ${tier()}</h3><div class="small mute">${M.desc}</div>
+    <div class="kv"><span>Rent</span><span>${Math.round(M.rent*100)}%</span><span>Customer traffic</span><span>${Math.round(M.cust*100)}%</span><span>Buyer budgets</span><span>${Math.round(M.budget*100)}%</span><span>Rival lots (max ${M.maxComp})</span><span>${S.comp.length}</span></div>
+    <div class="small mute">Bigger lots draw more shoppers and lose fewer to rivals. Executives with big budgets only shop at a Used Car Lot or bigger.</div></div>
+   <div class="card" style="grid-column:1/-1"><h3>📊 Supply &amp; demand by type</h3>
+    <div class="small mute">Supply is how many cars are out there. Gluts mean cheap auctions but softer retail prices; shortages mean the reverse. Retail change is vs. normal.</div>
+    <table><tr><th>Type</th><th>Supply</th><th>Demand</th><th>Retail</th><th>Rivals</th><th></th></tr>${rows}</table></div>
+   <div class="card" style="grid-column:1/-1"><h3>🏁 Competitors</h3><div class="small mute">Rivals pull customers away, undercut your prices and bid up auction cars in their specialties.</div>${comps}</div></div>`;
 }
 function bizHTML(){
   const u=S.up,costs=dailyCosts(),room=Math.max(0,Math.floor(creditLimit()-S.debt));
@@ -510,7 +593,7 @@ function dayModal(){
 function summaryHTML(){
   const r=ui.report,c=r.costs,net=r.profit-c.total;
   return `<div class="ov"><div class="modal"><h2>Day ${S.day-1} wrap-up</h2>
-   <div class="kv"><span>Customers</span><span>${r.cust}</span><span>Cars sold</span><span>${r.sold.length}</span><span>Sales</span><span>${fmt(r.rev)}</span><span>Car profit</span><span class="${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</span>
+   <div class="kv"><span>Customers</span><span>${r.cust}</span><span>Cars sold</span><span>${r.sold.length}</span><span>Lost to rivals</span><span>${r.lost}</span><span>Sales</span><span>${fmt(r.rev)}</span><span>Car profit</span><span class="${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</span>
    <span>Rent &amp; wages</span><span>${fmt(c.rent+c.wages)}</span><span>Advertising &amp; upkeep</span><span>${fmt(c.ad+c.other)}</span><span>Interest</span><span>${fmt(c.interest)}</span>
    <span><b>Day result</b></span><span class="${net>=0?'pos':'neg'}"><b>${net>=0?'+':''}${fmt(net)}</b></span></div>
    ${r.empty?'<div class="banner" style="margin-top:10px">Your lot was empty, and customers noticed. Keep it stocked!</div>':''}
@@ -527,7 +610,7 @@ function helpHTML(){
    <li><b>Set prices</b> as a % of market value. Higher means more profit but more haggling and walk-aways.</li>
    <li><b>Open the lot.</b> Customers arrive and make offers. Accept, counter, or decline, or let your staff handle it.</li>
    <li>Each night you pay rent, wages and ads. Use profits to <b>expand</b>, hire, advertise and build your reputation in <b>Business</b>.</li></ol>
-   <p class="small mute">Watch out for lemons (sold cars that break down hurt your reputation), market swings like gas prices, and debt. If debt outgrows your credit, the bank takes the keys. Your game saves automatically in this browser.</p>
+   <p class="small mute">Watch out for lemons (sold cars that break down hurt your reputation), market swings like gas prices, boom-and-bust economic cycles, rival dealers who steal customers and bid up auctions, and debt. Watch the Market tab for supply and demand by car type. If debt outgrows your credit, the bank takes the keys. Your game saves automatically in this browser.</p>
    <div class="btns"><button class="pri" data-act="close">Let's go</button></div></div></div>`;
 }
 function menuHTML(){
@@ -542,6 +625,9 @@ function startHTML(){
    <input id="nm" value="" maxlength="28" placeholder="e.g. Honest Abe's Autos" style="width:100%;padding:.6rem;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:inherit;margin:4px 0 12px">
    <label class="small mute">Difficulty</label>
    <div class="btns" id="diffs" style="margin:4px 0 14px">${Object.entries(DIFF).map(([k,d])=>`<button data-act="diff" data-v="${k}" class="${k==='normal'?'pri':''}">${d.label}<br><span class="small">${fmt(d.cash)} start</span></button>`).join('')}</div>
+   <label class="small mute">Choose your market</label>
+   <div class="btns" id="mkts" style="margin:4px 0 6px">${Object.entries(MARKETS).map(([k,m])=>`<button data-act="mkt" data-v="${k}" class="${k==='suburb'?'pri':''}">${m.emoji} ${m.label}</button>`).join('')}</div>
+   <div class="small mute" id="mktdesc" style="margin-bottom:14px">${MARKETS.suburb.desc}</div>
    <button class="pri" style="width:100%" data-act="begin">Open for business</button></div></div>`;
 }
 function overHTML(){
@@ -557,12 +643,12 @@ function render(){
   const modal=document.getElementById('modal');
   if(!S){modal.innerHTML=startHTML();return}
   document.getElementById('dname').textContent=S.name;
-  document.getElementById('rank').textContent=rankName();
+  document.getElementById('rank').textContent=`${rankName()} · ${tier()} · ${MARKETS[S.market].emoji} ${MARKETS[S.market].label}`;
   document.getElementById('stats').innerHTML=statsHTML();
-  document.getElementById('tabs').innerHTML=[['auction','🏷️ Auction'],['lot',`🚗 Lot (${S.inv.length})`],['biz','🏢 Biz'],['ledger','📒 Stats']]
+  document.getElementById('tabs').innerHTML=[['auction','🏷️ Auction'],['lot',`🚗 Lot (${S.inv.length})`],['market','📈 Market'],['biz','🏢 Biz'],['ledger','📒 Stats']]
     .map(([k,l])=>`<button class="${ui.tab===k?'on':''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
   const y=window.scrollY;
-  document.getElementById('view').innerHTML={auction:auctionHTML,lot:lotHTML,biz:bizHTML,ledger:ledgerHTML}[ui.tab]();
+  document.getElementById('view').innerHTML={auction:auctionHTML,lot:lotHTML,market:marketHTML,biz:bizHTML,ledger:ledgerHTML}[ui.tab]();
   const cost=dailyCosts().total;
   document.getElementById('dockinfo').innerHTML=`Tonight's bills: <b>${fmt(cost)}</b><br>${S.inv.length?`${S.inv.length} car${S.inv.length>1?'s':''} for sale`:'<span class="neg">No cars on the lot!</span>'}`;
   document.getElementById('openbtn').disabled=ui.busy||!!S.over;
@@ -571,12 +657,13 @@ function render(){
 }
 
 /* ============================== EVENTS ============================== */
-let pendingDiff='normal';
+let pendingDiff='normal',pendingMkt='suburb';
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled||b.type==='checkbox')return;
   const a=b.dataset.act,id=+b.dataset.id,v=b.dataset.v;
   if(a==='diff'){pendingDiff=v;document.querySelectorAll('#diffs button').forEach(x=>x.classList.toggle('pri',x===b));return}
-  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff);ui.modal='help';save();render();return}
+  if(a==='mkt'){pendingMkt=v;document.querySelectorAll('#mkts button').forEach(x=>x.classList.toggle('pri',x===b));document.getElementById('mktdesc').textContent=MARKETS[v].desc;return}
+  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff,pendingMkt);S.auction=genAuction(S);ui.modal='help';save();render();return}
   if(!S)return;
   switch(a){
     case 'tab':ui.tab=v;break;
@@ -604,6 +691,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.dataset.act==='autoset'){S.settings.auto=e.target.checked;save()}});
 S=load();
+if(S)initMarket(S);
 if(S&&S.over){localStorage.removeItem(SAVE_KEY);S=null}
 render();
 window.__lotboss={get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
