@@ -89,7 +89,7 @@ a{color:var(--blue)}
 <script>
 'use strict';
 /* ============================== DATA ============================== */
-const YEAR = 2026, SAVE_KEY = 'lotboss-v1';
+const YEAR = 2026, LEGACY_KEY = 'lotboss-v1', META_KEY = 'lotboss-profiles', PKEY = id => 'lotboss-p-' + id;
 const CLS = {
   economy:{label:'Economy',dep:.87}, sedan:{label:'Sedan',dep:.87}, suv:{label:'SUV',dep:.88},
   truck:{label:'Truck',dep:.9}, sport:{label:'Sports',dep:.88}, luxury:{label:'Luxury',dep:.84}, van:{label:'Minivan',dep:.87}
@@ -238,8 +238,54 @@ function migrate(s){
   for(const k of [...ALIAS,'compInit'])delete s[k];
   return s;
 }
-function save(){try{sync();const o={...S};for(const k of ALIAS)delete o[k];localStorage.setItem(SAVE_KEY,JSON.stringify(o))}catch(e){}}
-function load(){try{const j=localStorage.getItem(SAVE_KEY);if(j){const s=JSON.parse(j);if(s&&s.v===1)return s}}catch(e){}return null}
+/* ---- profiles: each dealership is its own save slot in localStorage ---- */
+function meta(){try{const m=JSON.parse(localStorage.getItem(META_KEY));if(m&&Array.isArray(m.list))return m}catch(e){}return {list:[],last:null}}
+function setMeta(m){localStorage.setItem(META_KEY,JSON.stringify(m))}
+function save(){
+  if(!S||!S.pid||!S.inv)return;
+  try{
+    sync();const o={...S};for(const k of ALIAS)delete o[k];
+    localStorage.setItem(PKEY(S.pid),JSON.stringify(o));
+    const m=meta();let e=m.list.find(x=>x.id===S.pid);if(!e){e={id:S.pid};m.list.push(e)}
+    Object.assign(e,{name:S.name,diff:S.diff,day:S.day,nw:Math.round(netWorth()),stores:S.stores.length,over:!!S.over,updated:Date.now()});
+    m.last=S.pid;setMeta(m);
+  }catch(err){if(!ui.saveWarned){ui.saveWarned=true;toast('⚠️ Could not save: browser storage is unavailable or full.')}}
+}
+function newPid(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function uniqueName(n){
+  n=(n||'').trim()||'Lot Boss Motors';const names=meta().list.map(x=>x.name.toLowerCase());
+  if(!names.includes(n.toLowerCase()))return n;let i=2;while(names.includes((n+' '+i).toLowerCase()))i++;return n+' '+i;
+}
+function loadProfile(id){
+  try{
+    const j=localStorage.getItem(PKEY(id));if(!j)throw 0;const s=JSON.parse(j);if(!s||s.v!==1)throw 0;
+    S=migrate(s);S.pid=id;S.inv=null;activate(S.cur);
+    const m=meta();m.last=id;setMeta(m);try{history.replaceState(null,'','#'+id)}catch(e){}
+    return true;
+  }catch(e){const m=meta();m.list=m.list.filter(x=>x.id!==id);if(m.last===id)m.last=null;try{setMeta(m)}catch(x){}S=null;return false}
+}
+function deleteProfile(id){
+  try{localStorage.removeItem(PKEY(id));const m=meta();m.list=m.list.filter(x=>x.id!==id);if(m.last===id)m.last=m.list.length?m.list[m.list.length-1].id:null;setMeta(m)}catch(e){}
+  if(S&&S.pid===id){S=null;try{history.replaceState(null,'',location.pathname)}catch(e){}}
+}
+function boot(){
+  try{ // bring a single-slot save from the old version into a profile
+    const old=localStorage.getItem(LEGACY_KEY);
+    if(old){const s=JSON.parse(old);if(s&&s.v===1){const id=newPid(),m=meta();localStorage.setItem(PKEY(id),old);m.list.push({id,name:s.name||'Lot Boss Motors',diff:s.diff,day:s.day,nw:0,stores:(s.stores||[1]).length,over:!!s.over,updated:Date.now()});m.last=id;setMeta(m)}localStorage.removeItem(LEGACY_KEY)}
+  }catch(e){}
+  const m=meta(),h=location.hash.slice(1),id=m.list.some(x=>x.id===h)?h:m.last;
+  if(id&&m.list.some(x=>x.id===id)&&loadProfile(id)){if(S.over)ui.modal='over';return}
+  S=null;
+}
+function profilesHTML(){
+  const m=meta(),list=[...m.list].sort((a,b)=>b.updated-a.updated);
+  if(!list.length)return '';
+  const ago=t=>{const d=Math.round((Date.now()-t)/60000);return d<1?'just now':d<60?d+' min ago':d<1440?Math.round(d/60)+' h ago':Math.round(d/1440)+' d ago'};
+  return `<div class="section" style="margin-top:14px">Saved dealerships</div>`+list.map(e=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(e.name)}</b>${S&&S.pid===e.id?' <span class="tag">playing</span>':''}${e.over?' <span class="tag">closed</span>':''}<div class="small mute">Day ${e.day} · ${e.nw?fmt(e.nw)+' · ':''}${e.stores||1} store${(e.stores||1)>1?'s':''} · ${ago(e.updated)}</div></div>
+   <div class="btns" style="flex:none"><button class="sm pri" data-act="loadp" data-v="${e.id}">${S&&S.pid===e.id?'Resume':'Play'}</button><button class="sm bad" data-act="delp" data-v="${e.id}">Delete</button></div></div>`).join('');
+}
+function profilesModal(){return `<div class="ov"><div class="modal"><h2>Your dealerships</h2><p class="mute small" style="margin-top:0">Each dealership is saved separately in this browser. You can even keep different ones open in different tabs.</p>${profilesHTML()}
+ <div class="btns" style="margin-top:14px"><button class="pri" data-act="newprof">+ New dealership</button><button data-act="close">Close</button></div></div></div>`}
 
 /* ============================== CAR MATH ============================== */
 function eventDemand(cls){let m=1;for(const e of S.events){const d=EVENTS[e.i];m*=(d.all||1)*((d.m&&d.m[cls])||1)}return m}
@@ -440,7 +486,7 @@ function runQueue(){
     if(ask>mp*1.3){ui.report.walk++;feed(`${cu.e} ${cu.t} said the ${carName(car)} was way overpriced and left.`);continue}
     const h={cu,car,mp,offer:Math.round(mp*rnd(.78,.88)/10)*10,round:0};
     if(ui.auto){autoHaggle(h);continue}
-    ui.haggle=h;render();return;
+    ui.haggle=h;save();render();return;
   }
   ui.haggle=null;nextStore();
 }
@@ -765,8 +811,9 @@ function helpHTML(){
 function menuHTML(){
   return `<div class="ov"><div class="modal"><h2>${esc(S.name)}</h2>
    <div class="kv"><span>Difficulty</span><span>${DIFF[S.diff].label}</span><span>Day</span><span>${S.day}</span><span>Rank</span><span>${rankName()}</span></div>
-   <div class="btns" style="margin-top:14px"><button data-act="close">Back to the lot</button><button class="bad" data-act="newgame">Start over</button></div>
-   <p class="small mute" style="margin-top:14px">Progress is saved in this browser after every day.</p></div></div>`;
+   <div class="btns" style="margin-top:14px"><button data-act="close">Back to the lot</button><button data-act="switch">Switch dealership</button></div>
+   <div class="btns" style="margin-top:8px"><button data-act="newprof">+ New dealership</button><button class="bad" data-act="delp" data-v="${S.pid}">Delete this one</button></div>
+   <p class="small mute" style="margin-top:14px">Saved automatically in this browser (after every action, and when you leave the page). Dealership: <b>${esc(S.name)}</b>.</p></div></div>`;
 }
 function startHTML(){
   return `<div class="ov"><div class="modal"><h2>🚗 Lot Boss</h2><p class="mute" style="margin-top:0">Used Car Tycoon. Start with a little gravel lot and a lot of hustle.</p>
@@ -777,7 +824,7 @@ function startHTML(){
    <label class="small mute">Pick where to open your first lot</label>
    <div id="smap" style="margin:4px 0">${mapSVG('sloc',pendingLoc)}</div>
    <div class="small mute" id="mktdesc" style="margin-bottom:14px">${locDesc(pendingLoc)}</div>
-   <button class="pri" style="width:100%" data-act="begin">Open for business</button></div></div>`;
+   <button class="pri" style="width:100%" data-act="begin">Open for business</button>${profilesHTML()}</div></div>`;
 }
 function overHTML(){
   return `<div class="ov"><div class="modal"><h2>🏚️ The bank closed you down</h2><p>Your debt of ${fmt(S.debt)} outgrew what the bank would allow and the lot was repossessed. You lasted <b>${S.day-1} days</b> and sold <b>${S.stats.sold}</b> cars.</p>
@@ -802,7 +849,7 @@ function render(){
   const cost=dailyCosts().total;
   document.getElementById('dockinfo').innerHTML=`Tonight's bills: <b>${fmt(cost)}</b><br>${carsTotal()?`${carsTotal()} cars for sale${S.stores.length>1?' across '+S.stores.length+' stores':''}`:'<span class="neg">No cars on the lot!</span>'}`;
   document.getElementById('openbtn').disabled=ui.busy||!!S.over;
-  modal.innerHTML={day:dayModal,summary:summaryHTML,help:helpHTML,menu:menuHTML,over:overHTML,win:winHTML}[ui.modal]?.()||'';
+  modal.innerHTML={day:dayModal,summary:summaryHTML,help:helpHTML,menu:menuHTML,profiles:profilesModal,over:overHTML,win:winHTML}[ui.modal]?.()||'';
   window.scrollTo(0,y);
 }
 
@@ -814,9 +861,13 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,id=+b.dataset.id,v=b.dataset.v;
   if(a==='diff'){pendingDiff=v;document.querySelectorAll('#diffs button').forEach(x=>x.classList.toggle('pri',x===b));return}
   if(a==='sloc'){pendingLoc=v;document.getElementById('smap').innerHTML=mapSVG('sloc',v);document.getElementById('mktdesc').innerHTML=locDesc(v);return}
-  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff,pendingLoc);activate(0);S.auction=genAuction(S);ui.loc=null;ui.modal='help';save();render();return}
+  if(a==='begin'){S=newState(uniqueName(document.getElementById('nm').value),pendingDiff,pendingLoc);S.pid=newPid();try{history.replaceState(null,'','#'+S.pid)}catch(e){}activate(0);S.auction=genAuction(S);ui.loc=null;ui.modal='help';save();render();return}
+  if(a==='loadp'){if(ui.busy)return;save();if(loadProfile(v)){ui.modal=S.over?'over':null;ui.tab='auction';ui.loc=null;ui.busy=false}render();return}
+  if(a==='delp'){const e=meta().list.find(x=>x.id===v);if(confirm(`Delete "${e?e.name:'this dealership'}" forever?`)){if(S&&S.pid===v)ui.busy=false;deleteProfile(v);ui.modal=null;render()}return}
   if(!S)return;
   switch(a){
+    case 'switch':ui.modal='profiles';break;
+    case 'newprof':if(ui.busy)return;save();S=null;ui.modal=null;pendingLoc='oak';render();return;
     case 'tab':ui.tab=v;break;
     case 'loc':ui.loc=v;break;
     case 'goto':activate(+v);break;
@@ -840,17 +891,17 @@ document.addEventListener('click',e=>{
     case 'close':ui.modal=null;break;
     case 'help':if(!ui.busy)ui.modal='help';break;
     case 'menu':if(!ui.busy)ui.modal='menu';break;
-    case 'newgame':if(S.over||confirm('Start over? Your current game will be lost.')){localStorage.removeItem(SAVE_KEY);S=null;ui.modal=null;ui.busy=false;ui.tab='auction';ui.loc=null;render();return}break;
+    case 'newgame':{const was=S.over?S.pid:null;save();if(was)deleteProfile(was);S=null;ui.modal=null;ui.busy=false;ui.tab='auction';ui.loc=null;render();return}
   }
   if(a!=='ask'||true){const ach=checkAch();ach.forEach(x=>toast(x));save()}
   render();
 });
+addEventListener('pagehide',save);addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id&&(!S||S.pid!==id)&&meta().list.some(x=>x.id===id)&&!ui.busy){save();if(loadProfile(id)){ui.modal=S.over?'over':null;render()}}});
 document.addEventListener('change',e=>{if(e.target.dataset.act==='autoset'){S.settings.auto=e.target.checked;save()}});
-S=load();
-if(S){S=migrate(S);activate(S.cur)}
-if(S&&S.over){localStorage.removeItem(SAVE_KEY);S=null}
+boot();
 render();
-window.__lotboss={openStore,moveStore,closeStore,activate,withStore,migrate,get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
+window.__lotboss={loadProfile,deleteProfile,meta,save,openStore,moveStore,closeStore,activate,withStore,migrate,get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
 </script>
 </body>
 </html>
