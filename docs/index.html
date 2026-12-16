@@ -27,10 +27,12 @@ header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.96);backdrop-f
 .stat b{display:block;font-size:1.05rem}
 .stat span{font-size:.7rem;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
 .neg{color:var(--red)}.pos{color:var(--green)}
-nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-bottom:8px}
-nav.tabs button{white-space:nowrap;padding:.45rem .2rem;font-size:.82rem;background:transparent;border:1px solid var(--line)}
+nav.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-bottom:8px}
+nav.tabs button{white-space:nowrap;padding:.4rem .1rem;font-size:.7rem;line-height:1.25;background:transparent;border:1px solid var(--line)}
 nav.tabs button.on{background:var(--amber);color:#1f1300;border-color:var(--amber)}
 main{padding:14px 0 110px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.chips:empty{display:none}.chips button{white-space:nowrap}
+svg.map{width:100%;height:auto;display:block;border-radius:12px}svg.map g[data-act]{cursor:pointer}svg.map text{font:600 11px system-ui;fill:#e2e8f0;paint-order:stroke;stroke:#0b1220;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 .banner{background:#422006;border:1px solid #92400e;color:#fde68a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:.9rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -76,6 +78,7 @@ a{color:var(--blue)}
     <div class="btns" style="flex:none"><button class="sm" data-act="help">How to play</button><button class="sm" data-act="menu">Menu</button></div>
   </div>
   <div class="stats" id="stats"></div>
+  <div class="chips" id="chips"></div>
   <nav class="tabs" id="tabs"></nav>
 </div></header>
 <main class="wrap" id="view"></main>
@@ -137,10 +140,12 @@ const ACH = [
  ['fifty','Regular business','Sell 50 cars',s=>s.stats.sold>=50],
  ['hundred','Century club','Sell 100 cars',s=>s.stats.sold>=100],
  ['flip','Nice flip','Make $3,000 profit on a single car',s=>s.stats.best>=3000],
- ['expand','Room to grow','Expand your lot',s=>s.up.lot>=1],
- ['hire','Dream team','Hire your first salesperson',s=>s.up.sales>=1],
+ ['expand','Room to grow','Expand your lot',s=>s.stores.some(t=>t.up.lot>=1)],
+ ['hire','Dream team','Hire your first salesperson',s=>s.stores.some(t=>t.up.sales>=1)],
  ['debtfree','Debt free','Pay off a loan completely',s=>s.hadDebt&&s.debt<=0],
- ['rep','Name you can trust','Reach 80 reputation',s=>s.rep>=80],
+ ['rep','Name you can trust','Reach 80 reputation',s=>s.stores.some(t=>t.rep>=80)],
+ ['store2','Expanding','Open a second store',s=>s.stores.length>=2],
+ ['store4','Regional chain','Run 4 stores at once',s=>s.stores.length>=4],
  ['nw25','Small business','Reach $25,000 net worth',s=>netWorth(s)>=25000],
  ['nw100','Six figures','Reach $100,000 net worth',s=>netWorth(s)>=100000],
  ['nw500','Half a million','Reach $500,000 net worth',s=>netWorth(s)>=500000],
@@ -152,6 +157,24 @@ const MARKETS={
  suburb:{label:'Suburb',emoji:'🏡',rent:1,cust:1,budget:1,maxComp:3,startComp:2,bias:{van:1.06,suv:1.05,sedan:1.02},w:{Family:1.6},desc:'A balanced market full of families. A few rivals nearby.'},
  city:{label:'Big city',emoji:'🏙️',rent:1.5,cust:1.3,budget:1.1,maxComp:5,startComp:3,bias:{luxury:1.08,sport:1.05,truck:.92,suv:.97,economy:1.04},w:{Executive:1.8,Student:1.6,Contractor:.5},desc:'Lots of customers with deep pockets, but pricey rent and crowded with rivals.'}
 };
+const LOCS={
+ maple:{name:'Maple Hollow',type:'town',x:85,y:95,quirk:'Farm country: pickup trucks are always in demand.',bias:{truck:1.06},w:{Contractor:1.5}},
+ pine:{name:'Pine Ridge',type:'town',x:215,y:58,quirk:'Hunting and fishing country: SUVs and trucks sell.',bias:{suv:1.05,truck:1.05}},
+ cedar:{name:'Cedar Falls',type:'town',x:365,y:70,quirk:'College town: lots of students on tight budgets.',w:{Student:3}},
+ brook:{name:'Brookfield',type:'suburb',x:150,y:195,quirk:'Quiet bedroom community.'},
+ oak:{name:'Oakwood',type:'suburb',x:300,y:160,quirk:'Family neighborhood: minivans and SUVs move fast.',bias:{van:1.05},w:{Family:1.3}},
+ fair:{name:'Fairview',type:'suburb',x:455,y:185,quirk:'Growing suburb with new money.'},
+ mill:{name:'Millbrook',type:'suburb',x:548,y:100,quirk:'Commuter belt: sedans and economy cars.',bias:{sedan:1.04,economy:1.04}},
+ river:{name:'Riverton',type:'city',x:232,y:292,quirk:'Port city: big, busy and competitive.'},
+ metro:{name:'Metro Central',type:'city',x:345,y:240,quirk:'Downtown core: young professionals and commuters.',w:{Commuter:1.4}},
+ harbor:{name:'Harbor City',type:'city',x:420,y:318,quirk:'Financial hub: executives and luxury buyers.',bias:{luxury:1.08},w:{Executive:1.6}},
+ stone:{name:'Stonebridge',type:'town',x:80,y:310,quirk:'Mining town: contractors and work trucks.',bias:{truck:1.08},w:{Contractor:2}},
+ lake:{name:'Lakeshore',type:'suburb',x:538,y:252,quirk:'Wealthy lakeside community: sports and luxury cars.',bias:{sport:1.08,luxury:1.05}},
+ east:{name:'Eastgate',type:'town',x:568,y:352,quirk:'Sleepy town at the edge of the valley.'},
+ dust:{name:'Dustin Flats',type:'town',x:165,y:378,quirk:'Dusty crossroads with cheap rent.'}
+};
+const EDGES=[['maple','pine'],['pine','cedar'],['cedar','mill'],['maple','brook'],['brook','oak'],['oak','cedar'],['oak','fair'],['fair','mill'],['brook','river'],['oak','metro'],['river','metro'],['metro','harbor'],['harbor','lake'],['fair','lake'],['lake','east'],['harbor','east'],['river','stone'],['river','dust'],['stone','dust'],['stone','brook'],['pine','oak'],['fair','metro']];
+const STORE_BASE={town:8000,suburb:15000,city:30000}, MAX_STORES=6, MGMT_COST=100;
 const TIERS=['Corner lot','Used car lot','Dealership','Auto center','Superstore','Auto group'];
 const ECON={normal:{label:'Steady economy',icon:'➡️',d:1,c:1,s:0,credit:1},boom:{label:'Economic upturn',icon:'📈',d:1.1,c:1.2,s:-.05,credit:1.15},slump:{label:'Economic downturn',icon:'📉',d:.88,c:.78,s:.15,credit:.8}};
 const COMP_TYPES=[
@@ -164,25 +187,23 @@ const DIFF={easy:{cash:15000,label:'Easy'},normal:{cash:10000,label:'Normal'},ha
 
 /* ============================== STATE ============================== */
 let S=null;
-const ui={tab:'auction',modal:null,busy:false,queue:[],haggle:null,feed:[],report:null,auto:false,toast:null};
+const ui={loc:null,custBy:{},forceAuto:false,tab:'auction',modal:null,busy:false,queue:[],haggle:null,feed:[],report:null,auto:false,toast:null};
 const rnd=(a,b)=>a+Math.random()*(b-a), ri=(a,b)=>Math.floor(rnd(a,b+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=n=>(n<0?'-':'')+'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function newState(name,diff,market='suburb'){
-  const s={v:1,market,econ:{phase:'normal',left:ri(20,35)},mk:{},comp:[],name:name||'Lot Boss Motors',diff,day:1,cash:DIFF[diff].cash,debt:0,rep:40,
-    inv:[],auction:[],up:{lot:0,bay:0,sales:0,ad:0,web:0,warranty:0},events:[],pending:[],log:[],nextId:1,
+function newState(name,diff,locId='oak'){
+  return {v:1,name:name||'Lot Boss Motors',diff,day:1,cash:DIFF[diff].cash,debt:0,cur:-1,locs:{},
+    stores:[{loc:locId,inv:[],up:{lot:0,bay:0,sales:0,ad:0,web:0,warranty:0},rep:40,pending:[],auction:[]}],
+    econ:{phase:'normal',left:ri(20,35)},events:[],log:[],nextId:1,
     stats:{sold:0,profit:0,best:0,revenue:0,lemons:0},ach:{},hadDebt:false,won:false,days:[],settings:{auto:false}};
-  initMarket(s);
-  return s;
 }
-function initMarket(s){
-  for(const c in CLS)if(!s.mk[c])s.mk[c]={d:1,s:1};
-  if(!s.market)s.market='suburb';
-  if(!s.econ)s.econ={phase:'normal',left:ri(20,35)};
-  if(!s.comp)s.comp=[];
-  if(s.comp.length===0&&!s.compInit){s.compInit=1;for(let i=0;i<MARKETS[s.market].startComp;i++)s.comp.push(genComp(s))}
+function initLoc(s,id){
+  if(s.locs[id])return;
+  const L={mk:{},comp:[]};for(const c in CLS)L.mk[c]={d:1,s:1};
+  for(let i=0;i<MARKETS[LOCS[id].type].startComp;i++)L.comp.push(genComp(L));
+  s.locs[id]=L;
 }
 function genComp(s){
   const used=s.comp.map(c=>c.name);let tot=COMP_TYPES.reduce((t,x)=>t+x.w,0),r=Math.random()*tot,t=COMP_TYPES[0];
@@ -190,14 +211,47 @@ function genComp(s){
   const names=t.names.filter(n=>!used.includes(n));
   return {name:names.length?pick(names):pick(t.names)+' II',k:t.k,label:t.label,cls:t.cls,price:t.price,str:+rnd(t.str[0],t.str[1]).toFixed(2),war:0};
 }
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+/* The active store's fields are aliased onto S (S.inv, S.up, S.rep, ...) so the rest of the game just works on "the store you're in". */
+function sync(){
+  if(!S||!S.inv||!S.stores||!S.stores[S.cur])return;
+  const st=S.stores[S.cur];st.inv=S.inv;st.up=S.up;st.rep=S.rep;st.pending=S.pending;st.auction=S.auction;
+}
+function activate(i){
+  sync();S.cur=i;const st=S.stores[i];
+  S.inv=st.inv;S.up=st.up;S.rep=st.rep;S.pending=st.pending;S.auction=st.auction;
+  S.locId=st.loc;initLoc(S,st.loc);const L=S.locs[st.loc];S.mk=L.mk;S.comp=L.comp;S.market=LOCS[st.loc].type;
+}
+function withStore(i,fn){const prev=S.cur;activate(i);try{return fn()}finally{activate(prev)}}
+const ALIAS=['inv','up','rep','pending','auction','locId','mk','comp','market'];
+function migrate(s){
+  if(!s.stores){
+    const loc=({town:'maple',suburb:'oak',city:'river'})[s.market||'suburb'];
+    const L={mk:s.mk||{},comp:s.comp||[]};for(const c in CLS)if(!L.mk[c])L.mk[c]={d:1,s:1};
+    if(!L.comp.length&&!s.compInit)for(let i=0;i<MARKETS[LOCS[loc].type].startComp;i++)L.comp.push(genComp(L));
+    s.locs={[loc]:L};
+    s.stores=[{loc,inv:s.inv||[],up:s.up,rep:s.rep,pending:s.pending||[],auction:s.auction||[]}];
+    s.cur=0;
+  }
+  if(!s.econ)s.econ={phase:'normal',left:ri(20,35)};
+  if(!s.locs)s.locs={};
+  if(s.cur<0||s.cur>=s.stores.length)s.cur=0;
+  for(const k of [...ALIAS,'compInit'])delete s[k];
+  return s;
+}
+function save(){try{sync();const o={...S};for(const k of ALIAS)delete o[k];localStorage.setItem(SAVE_KEY,JSON.stringify(o))}catch(e){}}
 function load(){try{const j=localStorage.getItem(SAVE_KEY);if(j){const s=JSON.parse(j);if(s&&s.v===1)return s}}catch(e){}return null}
 
 /* ============================== CAR MATH ============================== */
 function eventDemand(cls){let m=1;for(const e of S.events){const d=EVENTS[e.i];m*=(d.all||1)*((d.m&&d.m[cls])||1)}return m}
 function eventSupply(cls){let m=1;for(const e of S.events){const d=EVENTS[e.i];m*=(d.sall||1)*((d.s&&d.s[cls])||1)}return m}
+function MK(){
+  const L=LOCS[S.locId],B=MARKETS[L.type],bias={...B.bias},w={...B.w};
+  for(const k in L.bias)bias[k]=(bias[k]||1)*L.bias[k];
+  for(const k in L.w)w[k]=(w[k]||1)*L.w[k];
+  return {...B,label:L.name,bias,w};
+}
 const supplyOf=cls=>S.mk[cls].s*eventSupply(cls);
-const demandOf=cls=>S.mk[cls].d*eventDemand(cls)*ECON[S.econ.phase].d*(MARKETS[S.market].bias[cls]||1);
+const demandOf=cls=>S.mk[cls].d*eventDemand(cls)*ECON[S.econ.phase].d*(MK().bias[cls]||1);
 const compPressure=cls=>S.comp.reduce((t,c)=>t+(c.cls?(c.cls.includes(cls)?c.str:0):c.str*.6),0);
 function compPriceFactor(cls){let m=1;for(const c of S.comp)if(!c.cls||c.cls.includes(cls))m=Math.min(m,c.price*(c.war>0?.93:1));return 1-(1-m)*.4}
 /* retail price index: demand vs. supply. Wholesale (auction) reacts more to supply and to rivals bidding. */
@@ -236,27 +290,35 @@ const mechLabel=m=>m<30?'Junker':m<50?'Rough':m<70?'Fair':m<85?'Good':'Great';
 const barColor=v=>v<35?'#ef4444':v<60?'#f59e0b':'#34d399';
 
 /* ============================== BUSINESS MATH ============================== */
-const invValue=s=>s.inv.reduce((t,c)=>t+marketValue(c),0);
+function invValue(){let t=0;S.stores.forEach((_,i)=>withStore(i,()=>{t+=S.inv.reduce((a,c)=>a+marketValue(c),0)}));return t}
+const carsTotal=()=>S.stores.reduce((t,st,i)=>t+(i===S.cur?S.inv:st.inv).length,0);
 function netWorth(s=S){return s.cash+invValue(s)*.9-s.debt}
 const tier=()=>TIERS[S.up.lot];
 const capacity=()=>LOT_CAP[S.up.lot];
 const creditLimit=()=>(5000+.5*(S.cash+invValue(S)))*ECON[S.econ.phase].credit;
-function dailyCosts(){
-  const rent=Math.round((30+capacity()*10)*MARKETS[S.market].rent), wages=S.up.sales*SALES_WAGE, ad=AD[S.up.ad].c,
-    other=(S.up.warranty?25:0)+(S.up.web?10:0)+S.up.bay*20, interest=Math.round(S.debt*.002);
-  return {rent,wages,ad,other,interest,total:rent+wages+ad+other+interest};
+function storeCosts(){
+  return {rent:Math.round((30+capacity()*10)*MK().rent),wages:S.up.sales*SALES_WAGE,ad:AD[S.up.ad].c,other:(S.up.warranty?25:0)+(S.up.web?10:0)+S.up.bay*20};
 }
+function dailyCosts(){
+  const t={rent:0,wages:0,ad:0,other:0};
+  S.stores.forEach((_,i)=>withStore(i,()=>{const c=storeCosts();for(const k in t)t[k]+=c[k]}));
+  t.other+=(S.stores.length-1)*MGMT_COST;t.interest=Math.round(S.debt*.002);
+  t.total=t.rent+t.wages+t.ad+t.other+t.interest;return t;
+}
+const newStoreCost=id=>Math.round(STORE_BASE[LOCS[id].type]*(1+.25*(S.stores.length-1))/500)*500;
+const dist=(a,b)=>Math.round(Math.hypot(LOCS[a].x-LOCS[b].x,LOCS[a].y-LOCS[b].y)/5);
+const moveCost=id=>2500+1500*S.up.lot+dist(S.locId,id)*15;
 const repairMult=()=>BAY_MULT[S.up.bay];
 const repairCost=(c,target)=>Math.max(0,Math.ceil((target-c.mech)*(6+c.msrp/4000)*repairMult()/5)*5);
 const detailCost=c=>Math.round((60+c.msrp/400)*repairMult()/5)*5;
 function rankName(){const nw=netWorth();let r=RANKS[0][1];for(const [v,n] of RANKS)if(nw>=v)r=n;return r}
 function eventCustMult(){let m=1;for(const e of S.events)m*=EVENTS[e.i].cust||1;return m}
 function customerCount(){
-  const n=(2.2+S.rep/30+AD[S.up.ad].b+S.up.sales*.8+S.up.web*2+capacity()/6+rnd(0,2.5))*MARKETS[S.market].cust*ECON[S.econ.phase].c;
+  const n=(2.2+S.rep/30+AD[S.up.ad].b+S.up.sales*.8+S.up.web*2+capacity()/6+rnd(0,2.5))*MK().cust*ECON[S.econ.phase].c/(1+.35*S.stores.filter((st,i)=>i!==S.cur&&st.loc===S.locId).length);
   return clamp(Math.round(n*eventCustMult()),1,36);
 }
 function genCustomer(){
-  const M=MARKETS[S.market],pool=CUSTOMERS.filter(c=>(!c.minRep||S.rep>=c.minRep)&&(!c.minLot||S.up.lot>=c.minLot)),wt=c=>c.w*(M.w[c.t]||1);
+  const M=MK(),pool=CUSTOMERS.filter(c=>(!c.minRep||S.rep>=c.minRep)&&(!c.minLot||S.up.lot>=c.minLot)),wt=c=>c.w*(M.w[c.t]||1);
   let tot=pool.reduce((t,c)=>t+wt(c),0),r=Math.random()*tot,t=pool[0];
   for(const c of pool){r-=wt(c);if(r<=0){t=c;break}}
   return {...t,budget:Math.round(rnd(t.b[0],t.b[1])*M.budget/100)*100};
@@ -320,6 +382,29 @@ function upgrade(k){
   else if(k==='web'){if(u.web||S.cash<WEB_COST)return S.cash<WEB_COST&&toast('Not enough cash.');S.cash-=WEB_COST;u.web=1;toast('Your website is live.')}
   else if(k==='warranty'){if(u.warranty||S.cash<WARR_COST)return S.cash<WARR_COST&&toast('Not enough cash.');S.cash-=WARR_COST;u.warranty=1;toast('Warranty program launched.')}
 }
+function openStore(id){
+  const cost=newStoreCost(id);
+  if(S.stores.length>=MAX_STORES)return toast(`You can run at most ${MAX_STORES} stores.`);
+  if(S.cash<cost)return toast('Not enough cash for a new store.');
+  sync();S.cash-=cost;
+  S.stores.push({loc:id,inv:[],up:{lot:0,bay:0,sales:0,ad:0,web:0,warranty:0},rep:clamp(Math.round(S.rep*.6),20,60),pending:[],auction:[]});
+  activate(S.stores.length-1);S.auction=genAuction(S);ui.tab='auction';
+  toast(`New store opened in ${LOCS[id].name}!`);
+}
+function moveStore(id){
+  const cost=moveCost(id);
+  if(id===S.locId)return;if(S.cash<cost)return toast('Not enough cash to move.');
+  S.cash-=cost;S.rep=Math.round(S.rep*.6);
+  const from=LOCS[S.locId].name;S.stores[S.cur].loc=id;activate(S.cur);S.auction=genAuction(S);
+  logLine(`Moved the ${from} store to ${LOCS[id].name}`);toast(`Moved to ${LOCS[id].name}. Reputation took a hit.`);
+}
+function closeStore(i){
+  if(S.stores.length<2)return;sync();
+  const st=S.stores[i],keep=S.stores[S.cur];let t=0;st.inv.forEach(c=>{t+=Math.round(rawValue(c)*.72/10)*10});
+  S.cash+=t;S.stores.splice(i,1);S.cur=-1;S.inv=null;
+  activate(Math.max(0,S.stores.indexOf(keep)));
+  logLine(`Closed the ${LOCS[st.loc].name} store (cars wholesaled for ${fmt(t)})`);toast(`Closed ${LOCS[st.loc].name}. Cars wholesaled for ${fmt(t)}.`);
+}
 function loan(amt){
   if(amt>0){const room=Math.floor(creditLimit()-S.debt);if(room<=0)return toast('The bank says no. Your credit limit is maxed.');amt=Math.min(amt,Math.floor(room/500)*500||room);S.cash+=amt;S.debt+=amt;S.hadDebt=true;toast(`Borrowed ${fmt(amt)}`)}
   else{const pay=Math.min(-amt,S.debt,S.cash);if(pay<=0)return;S.cash-=pay;S.debt-=pay;toast(`Repaid ${fmt(pay)}`)}
@@ -328,10 +413,18 @@ function loan(amt){
 /* ============================== THE DAY ============================== */
 function startDay(){
   if(ui.busy||S.over)return;
-  ui.busy=true;ui.auto=!!S.settings.auto;ui.feed=[];ui.haggle=null;
-  const n=customerCount();ui.queue=Array.from({length:n},genCustomer);
-  ui.report={cust:n,sold:[],walk:0,nomatch:0,lost:0,rev:0,profit:0};
-  ui.modal='day';runQueue();
+  sync();ui.busy=true;ui.forceAuto=false;ui.feed=[];ui.haggle=null;ui.custBy={};ui.cur0=S.cur;
+  ui.dayOrder=[S.cur,...S.stores.map((_,i)=>i).filter(i=>i!==S.cur)];
+  ui.report={cust:0,sold:[],walk:0,nomatch:0,lost:0,rev:0,profit:0};
+  ui.queue=[];ui.modal='day';nextStore();
+}
+function nextStore(){
+  if(!ui.dayOrder.length){activate(ui.cur0);endDay();return}
+  const i=ui.dayOrder.shift();activate(i);
+  const n=customerCount();ui.queue=Array.from({length:n},genCustomer);ui.custBy[i]=n;ui.report.cust+=n;
+  ui.auto=ui.forceAuto||i!==ui.cur0||!!S.settings.auto;
+  if(S.stores.length>1)feed(`📍 ${LOCS[S.locId].name} opens for the day${ui.auto&&i!==ui.cur0?' (your manager runs it)':''}`);
+  runQueue();
 }
 function feed(t){ui.feed.push(t)}
 function runQueue(){
@@ -349,7 +442,7 @@ function runQueue(){
     if(ui.auto){autoHaggle(h);continue}
     ui.haggle=h;render();return;
   }
-  ui.haggle=null;endDay();
+  ui.haggle=null;nextStore();
 }
 function autoHaggle(h){
   const ask=askPrice(h.car);
@@ -361,7 +454,7 @@ function sell(car,price,cu){
   const i=S.inv.indexOf(car);if(i<0)return;S.inv.splice(i,1);
   const profit=price-costBasis(car),mv=marketValue(car);
   S.cash+=price;S.stats.sold++;S.stats.revenue+=price;S.stats.profit+=profit;S.stats.best=Math.max(S.stats.best,profit);
-  ui.report.sold.push({n:carName(car),price,profit});ui.report.rev+=price;ui.report.profit+=profit;
+  ui.report.sold.push({n:carName(car),price,profit,loc:LOCS[S.locId].name});ui.report.rev+=price;ui.report.profit+=profit;
   const f=price/mv;S.rep=clamp(S.rep+(f<=1.05?.9:f<=1.15?.3:-.3),0,100);
   if(car.mech<45&&Math.random()<.6)S.pending.push({due:S.day+ri(2,5),n:carName(car),v:mv,mech:car.mech});
   feed(`💰 Sold the ${carName(car)} for ${fmt(price)} (${profit>=0?'+':''}${fmt(profit)} profit)`);
@@ -382,42 +475,45 @@ function haggleAct(kind,val){
   if(ui.haggle){render();return}
   runQueue();
 }
-function staffHandle(){ui.auto=true;if(ui.haggle){const h=ui.haggle;ui.haggle=null;autoHaggle(h)}runQueue()}
+function staffHandle(){ui.auto=true;ui.forceAuto=true;if(ui.haggle){const h=ui.haggle;ui.haggle=null;autoHaggle(h)}runQueue()}
 
 function endDay(){
   const costs=dailyCosts(),r=ui.report;r.costs=costs;
   S.cash-=costs.total;
   if(S.cash<0){S.debt+=-S.cash;S.cash=0;S.hadDebt=true}
-  S.debt+=0;
-  if(!S.inv.length&&r.cust>0){S.rep=clamp(S.rep-1,0,100);r.empty=true}
-  S.inv.forEach(c=>c.days++);
-  // complaints from lemons
-  r.complaints=[];
-  S.pending=S.pending.filter(p=>{
-    if(p.due>S.day)return true;
-    S.stats.lemons++;
-    if(S.up.warranty){const c=Math.round(p.v*.08);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-1,0,100);r.complaints.push(`Warranty covered repairs on the ${p.n} (${fmt(c)}).`)}
-    else{const c=Math.round(p.v*.12);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-4,0,100);r.complaints.push(`The ${p.n} you sold broke down. You refunded ${fmt(c)} and your reputation took a hit.`)}
-    return false;
-  });
-  // events tick
-  r.news=[];
+  r.complaints=[];r.news=[];r.empty=false;
+  const multi=S.stores.length>1;
+  S.stores.forEach((_,i)=>withStore(i,()=>{
+    const nm=multi?LOCS[S.locId].name+': ':'';
+    if(!S.inv.length&&(ui.custBy[i]||0)>0){S.rep=clamp(S.rep-1,0,100);r.empty=true}
+    S.inv.forEach(c=>c.days++);
+    S.pending=S.pending.filter(p=>{
+      if(p.due>S.day)return true;
+      S.stats.lemons++;
+      if(S.up.warranty){const c=Math.round(p.v*.08);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-1,0,100);r.complaints.push(`${nm}Warranty covered repairs on the ${p.n} (${fmt(c)}).`)}
+      else{const c=Math.round(p.v*.12);S.cash=Math.max(0,S.cash-c);S.rep=clamp(S.rep-4,0,100);r.complaints.push(`${nm}The ${p.n} you sold broke down. You refunded ${fmt(c)} and your reputation took a hit.`)}
+      return false;
+    });
+  }));
   S.events.forEach(e=>e.left--);
   S.events=S.events.filter(e=>{if(e.left<=0){r.news.push(`${EVENTS[e.i].n} is over.`);return false}return true});
-  const roll=Math.random();
+  const roll=Math.random(),bestRep=Math.max(...S.stores.map((st,i)=>i===S.cur?S.rep:st.rep));
   if(roll<.16&&S.events.length<2){
-    const opts=EVENTS.map((e,i)=>i).filter(i=>!S.events.some(e=>e.i===i)&&(!EVENTS[i].rep||S.rep>=EVENTS[i].rep));
+    const opts=EVENTS.map((e,i)=>i).filter(i=>!S.events.some(e=>e.i===i)&&(!EVENTS[i].rep||bestRep>=EVENTS[i].rep));
     const i=pick(opts),d=EVENTS[i];S.events.push({i,left:d.d});r.news.push(`${d.n}: ${d.t} (${d.d} days)`);
   }else if(roll<.2){
-    const k=pick(['fine','hail','estate']);
+    const k=pick(['fine','hail','estate']),si=ri(0,S.stores.length-1);
     if(k==='fine'){const f=ri(150,400);S.cash=Math.max(0,S.cash-f);r.news.push(`🚔 A surprise inspection found some paperwork issues. Fine: ${fmt(f)}.`)}
-    else if(k==='hail'&&S.inv.length){S.inv.forEach(c=>c.cosm=Math.max(5,c.cosm-ri(8,20)));r.news.push('🌩️ A hailstorm dented the cars on your lot. Cosmetic condition dropped.')}
-    else if(k==='estate'){S.estate=true;r.news.push('🏚️ An estate sale put extra bargain cars on tomorrow\'s auction.')}
+    else if(k==='hail'){withStore(si,()=>{if(S.inv.length){S.inv.forEach(c=>c.cosm=Math.max(5,c.cosm-ri(8,20)));r.news.push(`🌩️ A hailstorm dented the cars on your ${LOCS[S.locId].name} lot. Cosmetic condition dropped.`)}})}
+    else{S.estate=si;r.news.push(`🏚️ An estate sale put extra bargain cars on tomorrow's auction in ${LOCS[S.stores[si].loc].name}.`)}
   }
   marketTick(r);
   S.day++;
-  S.auction=genAuction(S);
-  if(S.estate){S.estate=false;for(let i=0;i<3;i++){const c=genCar(4,14);c.price=Math.round(c.price*.78/10)*10;c.id=S.nextId++;S.auction.unshift(c)}}
+  S.stores.forEach((_,i)=>withStore(i,()=>{
+    S.auction=genAuction(S);
+    if(S.estate===i){for(let j=0;j<3;j++){const c=genCar(4,14);c.price=Math.round(c.price*.78/10)*10;c.id=S.nextId++;S.auction.unshift(c)}}
+  }));
+  S.estate=null;
   r.cash=S.cash;r.nw=netWorth();
   S.days.unshift({day:S.day-1,rev:r.rev,profit:r.profit,costs:costs.total,sold:r.sold.length,nw:Math.round(r.nw)});S.days.length=Math.min(S.days.length,30);
   r.ach=checkAch();
@@ -433,16 +529,20 @@ function marketTick(r){
     if(e.phase==='normal'){e.phase=Math.random()<.5?'boom':'slump';e.left=ri(14,28)}else{e.phase='normal';e.left=ri(18,35)}
     r.news.push(e.phase==='boom'?'📈 The economy is picking up: more buyers, higher prices, and banks are lending more freely.':e.phase==='slump'?'📉 The economy is sliding into a downturn: fewer buyers, softer prices, tighter credit. Repossessed cars will flood auctions.':'➡️ The economy has settled back to normal.');
   }
+  const seen={};
+  S.stores.forEach((st,i)=>{if(seen[st.loc])return;seen[st.loc]=1;withStore(i,()=>locTick(r))});
+}
+function locTick(r){
+  const e=S.econ,E=ECON,M=MK(),nm=S.stores.length>1?LOCS[S.locId].name+': ':'';
   const tgt=1+E[e.phase].s;
   for(const c in CLS){const m=S.mk[c];m.d=clamp(m.d+(1-m.d)*.08+rnd(-.04,.04),.7,1.4);m.s=clamp(m.s+(tgt-m.s)*.08+rnd(-.05,.05),.6,1.5)}
-  const M=MARKETS[S.market];
-  S.comp.forEach(c=>{if(c.war>0){c.war--;if(!c.war)r.news.push(`${c.name}'s price war is over.`)}c.str=clamp(c.str+rnd(-.03,.03)+(e.phase==='slump'?-.01:e.phase==='boom'?.01:0),.4,2.4)});
-  if(S.comp.length&&Math.random()<.04){const c=pick(S.comp);if(!c.war){c.war=4;r.news.push(`⚔️ ${c.name} launched a price war. Buyers expect lower prices for a few days.`)}}
-  if(e.phase==='slump'&&S.comp.length&&Math.random()<.05){S.comp.sort((a,b)=>a.str-b.str);const c=S.comp.shift();r.news.push(`🪧 ${c.name} closed its doors in the downturn.`)}
-  else if(S.comp.length<M.maxComp&&Math.random()<(e.phase==='boom'?.05:.015)+(S.rep>70?.015:0)){const c=genComp(S);S.comp.push(c);r.news.push(`🏁 New rival: ${c.name} (${c.label}) opened nearby.`)}
+  S.comp.forEach(c=>{if(c.war>0){c.war--;if(!c.war)r.news.push(`${nm}${c.name}'s price war is over.`)}c.str=clamp(c.str+rnd(-.03,.03)+(e.phase==='slump'?-.01:e.phase==='boom'?.01:0),.4,2.4)});
+  if(S.comp.length&&Math.random()<.04){const c=pick(S.comp);if(!c.war){c.war=4;r.news.push(`⚔️ ${nm}${c.name} launched a price war. Buyers expect lower prices for a few days.`)}}
+  if(e.phase==='slump'&&S.comp.length&&Math.random()<.05){S.comp.sort((a,b)=>a.str-b.str);const c=S.comp.shift();r.news.push(`🪧 ${nm}${c.name} closed its doors in the downturn.`)}
+  else if(S.comp.length<M.maxComp&&Math.random()<(e.phase==='boom'?.05:.015)+(S.rep>70?.015:0)){const c=genComp(S);S.comp.push(c);r.news.push(`🏁 ${nm}New rival ${c.name} (${c.label}) opened nearby.`)}
 }
 function checkAch(){
-  const got=[];for(const [id,n,d,f] of ACH){if(!S.ach[id]&&f(S)){S.ach[id]=S.day;got.push(`🏅 ${n}: ${d}`)}}return got;
+  sync();const got=[];for(const [id,n,d,f] of ACH){if(!S.ach[id]&&f(S)){S.ach[id]=S.day;got.push(`🏅 ${n}: ${d}`)}}return got;
 }
 
 /* ============================== RENDER ============================== */
@@ -476,7 +576,7 @@ function statsHTML(){
 }
 function bannerHTML(){
   const ec=ECON[S.econ.phase];
-  return (S.econ.phase!=='normal'?`<div class="banner" style="background:${S.econ.phase==='boom'?'#052e1c;border-color:#166534;color:#bbf7d0':'#450a0a;border-color:#991b1b;color:#fecaca'}">${ec.icon} ${ec.label}. See the Market tab.</div>`:'')+S.events.map(e=>`<div class="banner">${EVENTS[e.i].n} — ${EVENTS[e.i].t} <span class="mute">(${e.left} day${e.left>1?'s':''} left)</span></div>`).join('');
+  return (S.stores.length>1?`<div class="small mute" style="margin-bottom:8px">📍 Viewing your <b>${LOCS[S.locId].name}</b> store</div>`:'')+(S.econ.phase!=='normal'?`<div class="banner" style="background:${S.econ.phase==='boom'?'#052e1c;border-color:#166534;color:#bbf7d0':'#450a0a;border-color:#991b1b;color:#fecaca'}">${ec.icon} ${ec.label}. See the Market tab.</div>`:'')+S.events.map(e=>`<div class="banner">${EVENTS[e.i].n} — ${EVENTS[e.i].t} <span class="mute">(${e.left} day${e.left>1?'s':''} left)</span></div>`).join('');
 }
 function auctionHTML(){
   const full=S.inv.length>=capacity();
@@ -521,7 +621,7 @@ function lotHTML(){
    <div class="grid">${cards}</div>`;
 }
 function marketHTML(){
-  const ec=ECON[S.econ.phase],M=MARKETS[S.market];
+  const ec=ECON[S.econ.phase],M=MK();
   const rows=Object.keys(CLS).map(c=>{
     const idx=demandMod(c),pct=Math.round((idx-1)*100),P=compPressure(c),sl=supplyLabel(c),dl=demandLabel(c);
     const tip=sl==='Glut'?'Cheap to stock':sl==='Tight'?'Pricey to stock':dl==='Hot'?'Strong sellers':dl==='Cold'?'Slow sellers':'';
@@ -530,7 +630,7 @@ function marketHTML(){
   return `${bannerHTML()}<div class="grid">
    <div class="card"><h3>${ec.icon} ${ec.label}</h3><div class="small mute">${S.econ.phase==='boom'?'Upturn: customers spend more and show up more, prices rise, banks lend more, and rivals tend to open new lots.':S.econ.phase==='slump'?'Downturn: fewer customers, softer prices and a tighter credit limit. More cars hit auctions and weak rivals close.':'Business as usual. Cycles of upturn and downturn arrive every few weeks, so keep a cash cushion.'}</div>
     <div class="kv"><span>Customer traffic</span><span>${Math.round(ec.c*100)}%</span><span>Prices</span><span>${Math.round(ec.d*100)}%</span><span>Credit limit</span><span>${Math.round(ec.credit*100)}%</span></div></div>
-   <div class="card"><h3>${M.emoji} ${M.label} · ${tier()}</h3><div class="small mute">${M.desc}</div>
+   <div class="card"><h3>${M.emoji} ${M.label} · ${tier()}</h3><div class="small mute">${M.desc}${LOCS[S.locId].quirk?'<br><b>'+LOCS[S.locId].quirk+'</b>':''}</div>
     <div class="kv"><span>Rent</span><span>${Math.round(M.rent*100)}%</span><span>Customer traffic</span><span>${Math.round(M.cust*100)}%</span><span>Buyer budgets</span><span>${Math.round(M.budget*100)}%</span><span>Rival lots (max ${M.maxComp})</span><span>${S.comp.length}</span></div>
     <div class="small mute">Bigger lots draw more shoppers and lose fewer to rivals. Executives with big budgets only shop at a Used Car Lot or bigger.</div></div>
    <div class="card" style="grid-column:1/-1"><h3>📊 Supply &amp; demand by type</h3>
@@ -538,12 +638,61 @@ function marketHTML(){
     <table><tr><th>Type</th><th>Supply</th><th>Demand</th><th>Retail</th><th>Rivals</th><th></th></tr>${rows}</table></div>
    <div class="card" style="grid-column:1/-1"><h3>🏁 Competitors</h3><div class="small mute">Rivals pull customers away, undercut your prices and bid up auction cars in their specialties.</div>${comps}</div></div>`;
 }
+function mapSVG(act,sel){
+  const own={};if(S&&S.stores)S.stores.forEach((st,i)=>{(own[st.loc]=own[st.loc]||[]).push(i)});
+  const roads=EDGES.map(([a,b])=>`<line x1="${LOCS[a].x}" y1="${LOCS[a].y}" x2="${LOCS[b].x}" y2="${LOCS[b].y}" stroke="#cbd5e1" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/><line x1="${LOCS[a].x}" y1="${LOCS[a].y}" x2="${LOCS[b].x}" y2="${LOCS[b].y}" stroke="#475569" stroke-width="2" stroke-dasharray="6 6"/>`).join('');
+  const col={town:'#a3e635',suburb:'#60a5fa',city:'#f59e0b'},ico={town:'🌾',suburb:'🏡',city:'🏙️'};
+  const nodes=Object.entries(LOCS).map(([id,L])=>{
+    const r={town:10,suburb:14,city:19}[L.type],mine=own[id],active=S&&S.locId===id&&S.stores&&S.stores.length;
+    return `<g data-act="${act}" data-v="${id}"><circle cx="${L.x}" cy="${L.y}" r="${r+12}" fill="transparent"/>
+     ${sel===id?`<circle cx="${L.x}" cy="${L.y}" r="${r+7}" fill="none" stroke="#fff" stroke-width="3"/>`:''}
+     ${active?`<circle cx="${L.x}" cy="${L.y}" r="${r+3}" fill="none" stroke="#34d399" stroke-width="3" stroke-dasharray="4 3"/>`:''}
+     <circle cx="${L.x}" cy="${L.y}" r="${r}" fill="${mine?'#34d399':col[L.type]}" stroke="#0b1220" stroke-width="2"/>
+     <text x="${L.x}" y="${L.y+4}" text-anchor="middle" style="font-size:${r*1.1}px;stroke:none">${mine?'🏪':ico[L.type]}</text>
+     ${mine&&mine.length>1?`<text x="${L.x+r}" y="${L.y-r+2}" style="font-size:12px">×${mine.length}</text>`:''}
+     <text x="${L.x}" y="${L.y+r+14}" text-anchor="middle">${L.name}</text></g>`}).join('');
+  return `<svg class="map" viewBox="0 0 620 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of Wolfgang Valley">
+   <rect width="620" height="420" rx="14" fill="#16302b"/>
+   <path d="M0 240 C110 215 190 262 300 222 S520 150 620 175" fill="none" stroke="#1d4ed8" stroke-opacity=".55" stroke-width="14" stroke-linecap="round"/>
+   <ellipse cx="470" cy="50" rx="46" ry="22" fill="#1d4ed8" fill-opacity=".45"/><ellipse cx="590" cy="300" rx="30" ry="60" fill="#1d4ed8" fill-opacity=".35"/>
+   <path d="M20 400 L70 350 L120 400Z M470 410 L520 360 L580 410Z M20 160 L60 120 L100 160Z" fill="#0f2a24"/>
+   ${roads}${nodes}</svg>`;
+}
+function mapHTML(){
+  if(!ui.loc||!LOCS[ui.loc])ui.loc=S.locId;
+  const id=ui.loc,L=LOCS[id],B=MARKETS[L.type],here=S.stores.map((st,i)=>[st,i]).filter(([st])=>st.loc===id),known=S.locs[id];
+  const oc=newStoreCost(id),mc=moveCost(id),sameLoc=id===S.locId;
+  const rents=Math.round(70*B.rent);
+  const detail=`<div class="card"><h3>${B.emoji} ${L.name} <span class="tag">${B.label}</span></h3>
+   <div class="small mute">${B.desc}${L.quirk?'<br><b>'+L.quirk+'</b>':''}</div>
+   <div class="kv"><span>Starter rent</span><span>${fmt(rents)}/day</span><span>Customer traffic</span><span>${Math.round(B.cust*100)}%</span><span>Buyer budgets</span><span>${Math.round(B.budget*100)}%</span>
+   <span>Rivals</span><span>${known?known.comp.length+(known.comp.length?': '+known.comp.map(c=>esc(c.name)).join(', '):''):'about '+B.startComp+' expected'}</span>
+   <span>Distance from here</span><span>${sameLoc?'—':dist(S.locId,id)+' miles'}</span>
+   <span>Your stores here</span><span>${here.length}</span></div>
+   ${here.length?`<div class="small mute">Another store in the same market splits its customers with your existing one.</div>`:''}
+   <div class="btns" style="flex-direction:column">
+    <button class="pri" data-act="openstore" data-v="${id}" ${S.cash<oc||S.stores.length>=MAX_STORES?'disabled':''}>🏪 Open a new store here · ${fmt(oc)}</button>
+    <button data-act="movestore" data-v="${id}" ${sameLoc||S.cash<mc?'disabled':''}>🚚 Move my ${LOCS[S.locId].name} store here · ${fmt(mc)}</button>
+    ${here.map(([st,i])=>`<button class="good" data-act="goto" data-v="${i}" ${i===S.cur?'disabled':''}>${i===S.cur?'✔ Currently viewing this store':'Switch to this store'}</button>`).join('')}
+   </div>
+   <div class="small mute">Moving brings your cars and upgrades along, but your reputation falls to 60% in the new market. New stores start small, with a reputation of ${clamp(Math.round(S.rep*.6),20,60)}. Each extra store adds a ${fmt(MGMT_COST)}/day regional manager.</div></div>`;
+  const list=`<div class="card"><h3>🏪 Your stores (${S.stores.length}/${MAX_STORES})</h3>${S.stores.map((st,i)=>{
+    const u=i===S.cur?S:st,inv=(i===S.cur?S.inv:st.inv),rep=i===S.cur?S.rep:st.rep;
+    return `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div><b>${LOCS[st.loc].name}</b>${i===S.cur?' <span class="tag">viewing</span>':''}<div class="small mute">${TIERS[st.up.lot]} · ${inv.length}/${LOT_CAP[st.up.lot]} cars · rep ${Math.round(rep)}</div></div>
+     <div class="btns" style="flex:none"><button class="sm" data-act="goto" data-v="${i}" ${i===S.cur?'disabled':''}>Go</button><button class="sm bad" data-act="closestore" data-v="${i}" ${S.stores.length<2?'disabled':''}>Close</button></div></div>`}).join('')}
+   <div class="small mute">Closing a store wholesales its cars (72% of value). Opening for the day runs every store; the one you are viewing is handled by you and the others by their managers.</div></div>`;
+  return `${bannerHTML()}<div class="section" style="margin-top:0">🗺️ Wolfgang Valley</div>
+   <p class="mute small" style="margin-top:0">Tap a town or city to scout it. Open another store there, or move your current store to a new market. <span style="color:#a3e635">●</span> town <span style="color:#60a5fa">●</span> suburb <span style="color:#f59e0b">●</span> city <span style="color:#34d399">●</span> your stores.</p>
+   <div class="card" style="padding:8px">${mapSVG('loc',id)}</div>
+   <div class="grid" style="margin-top:12px">${detail}${list}</div>`;
+}
 function bizHTML(){
   const u=S.up,costs=dailyCosts(),room=Math.max(0,Math.floor(creditLimit()-S.debt));
   const item=(t,d,btn)=>`<div class="card"><div class="row"><h3>${t}</h3></div><div class="small mute">${d}</div><div class="btns">${btn}</div></div>`;
   const lotNext=u.lot<5?LOT_COST[u.lot+1]:null,bayNext=u.bay<3?BAY_COST[u.bay+1]:null;
   return `${bannerHTML()}
-  <div class="section" style="margin-top:0">Run the business</div>
+  <div class="section" style="margin-top:0">Run the business · ${LOCS[S.locId].name}</div>
+  <p class="mute small" style="margin-top:0">Upgrades, ads and staff apply to the store you are viewing. Loans are shared by all stores.</p>
   <div class="grid">
    ${item(`🏗️ Lot size: ${capacity()} cars`,'More space means more stock and more foot traffic (rent goes up too).',lotNext!=null?`<button class="pri" data-act="up" data-k="lot" ${S.cash<lotNext?'disabled':''}>Expand to ${LOT_CAP[u.lot+1]} · ${fmt(lotNext)}</button>`:'<button disabled>Max size</button>')}
    ${item(`🔧 Service bay: level ${u.bay}`,`Repairs and detailing cost ${Math.round(repairMult()*100)}% of the normal price.`,bayNext!=null?`<button class="pri" data-act="up" data-k="bay" ${S.cash<bayNext?'disabled':''}>Upgrade · ${fmt(bayNext)}</button>`:'<button disabled>Max level</button>')}
@@ -556,7 +705,7 @@ function bizHTML(){
      <div class="btns"><button data-act="loan" data-v="1000">Borrow $1k</button><button data-act="loan" data-v="5000">Borrow $5k</button><button data-act="loan" data-v="25000">Borrow $25k</button></div>
      <div class="btns"><button class="good" data-act="loan" data-v="-1000" ${S.debt<=0?'disabled':''}>Repay $1k</button><button class="good" data-act="loan" data-v="-${Math.max(1,Math.ceil(S.debt))}" ${S.debt<=0||S.cash<=0?'disabled':''}>Repay max</button></div>
      <div class="small mute">Credit limit grows with the cash and cars you own. If a bad stretch pushes your debt past it, the bank calls it in.</div></div>
-   <div class="card"><h3>💵 Daily costs</h3><div class="kv"><span>Rent</span><span>${fmt(costs.rent)}</span><span>Wages</span><span>${fmt(costs.wages)}</span><span>Advertising</span><span>${fmt(costs.ad)}</span><span>Upkeep</span><span>${fmt(costs.other)}</span><span>Interest</span><span>${fmt(costs.interest)}</span><span><b>Total</b></span><span><b>${fmt(costs.total)}</b></span></div></div>
+   <div class="card"><h3>💵 Daily costs${S.stores.length>1?' (all stores)':''}</h3><div class="kv"><span>Rent</span><span>${fmt(costs.rent)}</span><span>Wages</span><span>${fmt(costs.wages)}</span><span>Advertising</span><span>${fmt(costs.ad)}</span><span>Upkeep${S.stores.length>1?' &amp; regional managers':''}</span><span>${fmt(costs.other)}</span><span>Interest</span><span>${fmt(costs.interest)}</span><span><b>Total</b></span><span><b>${fmt(costs.total)}</b></span></div></div>
   </div>`;
 }
 function ledgerHTML(){
@@ -584,7 +733,7 @@ function dayModal(){
     <div class="btns" style="margin-top:8px"><button class="bad" data-act="h-walk">Decline</button></div>`;
   }
   const f=ui.feed.slice(-8).reverse().map(x=>`<div>${esc(x)}</div>`).join('');
-  return `<div class="ov"><div class="modal"><h2>Day ${S.day} · lot is open</h2>
+  return `<div class="ov"><div class="modal"><h2>Day ${S.day} · ${LOCS[S.locId].name}</h2>
    <div class="small mute">${r.cust-ui.queue.length-(h?0:0)} of ${r.cust} customers so far · ${r.sold.length} sold · ${fmt(r.rev)} in sales</div>${body}
    <div class="feed">${f||'<span class="mute">Customers are arriving…</span>'}</div>
    <div class="btns" style="margin-top:10px"><button data-act="staff">Let my staff handle the rest of today</button></div>
@@ -593,7 +742,7 @@ function dayModal(){
 function summaryHTML(){
   const r=ui.report,c=r.costs,net=r.profit-c.total;
   return `<div class="ov"><div class="modal"><h2>Day ${S.day-1} wrap-up</h2>
-   <div class="kv"><span>Customers</span><span>${r.cust}</span><span>Cars sold</span><span>${r.sold.length}</span><span>Lost to rivals</span><span>${r.lost}</span><span>Sales</span><span>${fmt(r.rev)}</span><span>Car profit</span><span class="${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</span>
+   <div class="kv"><span>Customers</span><span>${r.cust}</span><span>Cars sold</span><span>${r.sold.length}</span>${S.stores.length>1?[...new Set(r.sold.map(x=>x.loc))].map(l=>`<span class="small">↳ ${esc(l)}</span><span class="small">${r.sold.filter(x=>x.loc===l).length} · ${fmt(r.sold.filter(x=>x.loc===l).reduce((t,x)=>t+x.price,0))}</span>`).join(''):''}<span>Lost to rivals</span><span>${r.lost}</span><span>Sales</span><span>${fmt(r.rev)}</span><span>Car profit</span><span class="${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</span>
    <span>Rent &amp; wages</span><span>${fmt(c.rent+c.wages)}</span><span>Advertising &amp; upkeep</span><span>${fmt(c.ad+c.other)}</span><span>Interest</span><span>${fmt(c.interest)}</span>
    <span><b>Day result</b></span><span class="${net>=0?'pos':'neg'}"><b>${net>=0?'+':''}${fmt(net)}</b></span></div>
    ${r.empty?'<div class="banner" style="margin-top:10px">Your lot was empty, and customers noticed. Keep it stocked!</div>':''}
@@ -610,7 +759,7 @@ function helpHTML(){
    <li><b>Set prices</b> as a % of market value. Higher means more profit but more haggling and walk-aways.</li>
    <li><b>Open the lot.</b> Customers arrive and make offers. Accept, counter, or decline, or let your staff handle it.</li>
    <li>Each night you pay rent, wages and ads. Use profits to <b>expand</b>, hire, advertise and build your reputation in <b>Business</b>.</li></ol>
-   <p class="small mute">Watch out for lemons (sold cars that break down hurt your reputation), market swings like gas prices, boom-and-bust economic cycles, rival dealers who steal customers and bid up auctions, and debt. Watch the Market tab for supply and demand by car type. If debt outgrows your credit, the bank takes the keys. Your game saves automatically in this browser.</p>
+   <p class="small mute">Watch out for lemons (sold cars that break down hurt your reputation), market swings like gas prices, boom-and-bust economic cycles, rival dealers who steal customers and bid up auctions, and debt. Watch the Market tab for supply and demand by car type. Use the Map tab to scout other towns and cities, open more stores or move to a better market. If debt outgrows your credit, the bank takes the keys. Your game saves automatically in this browser.</p>
    <div class="btns"><button class="pri" data-act="close">Let's go</button></div></div></div>`;
 }
 function menuHTML(){
@@ -625,9 +774,9 @@ function startHTML(){
    <input id="nm" value="" maxlength="28" placeholder="e.g. Honest Abe's Autos" style="width:100%;padding:.6rem;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:inherit;margin:4px 0 12px">
    <label class="small mute">Difficulty</label>
    <div class="btns" id="diffs" style="margin:4px 0 14px">${Object.entries(DIFF).map(([k,d])=>`<button data-act="diff" data-v="${k}" class="${k==='normal'?'pri':''}">${d.label}<br><span class="small">${fmt(d.cash)} start</span></button>`).join('')}</div>
-   <label class="small mute">Choose your market</label>
-   <div class="btns" id="mkts" style="margin:4px 0 6px">${Object.entries(MARKETS).map(([k,m])=>`<button data-act="mkt" data-v="${k}" class="${k==='suburb'?'pri':''}">${m.emoji} ${m.label}</button>`).join('')}</div>
-   <div class="small mute" id="mktdesc" style="margin-bottom:14px">${MARKETS.suburb.desc}</div>
+   <label class="small mute">Pick where to open your first lot</label>
+   <div id="smap" style="margin:4px 0">${mapSVG('sloc',pendingLoc)}</div>
+   <div class="small mute" id="mktdesc" style="margin-bottom:14px">${locDesc(pendingLoc)}</div>
    <button class="pri" style="width:100%" data-act="begin">Open for business</button></div></div>`;
 }
 function overHTML(){
@@ -643,30 +792,37 @@ function render(){
   const modal=document.getElementById('modal');
   if(!S){modal.innerHTML=startHTML();return}
   document.getElementById('dname').textContent=S.name;
-  document.getElementById('rank').textContent=`${rankName()} · ${tier()} · ${MARKETS[S.market].emoji} ${MARKETS[S.market].label}`;
+  document.getElementById('rank').textContent=`${rankName()} · ${tier()} · ${MK().emoji} ${LOCS[S.locId].name}`;
+  document.getElementById('chips').innerHTML=S.stores.length>1?S.stores.map((st,i)=>`<button class="sm ${i===S.cur?'pri':''}" data-act="goto" data-v="${i}">📍 ${LOCS[st.loc].name}</button>`).join(''):'';
   document.getElementById('stats').innerHTML=statsHTML();
-  document.getElementById('tabs').innerHTML=[['auction','🏷️ Auction'],['lot',`🚗 Lot (${S.inv.length})`],['market','📈 Market'],['biz','🏢 Biz'],['ledger','📒 Stats']]
+  document.getElementById('tabs').innerHTML=[['auction','🏷️<br>Auction'],['lot',`🚗<br>Lot (${S.inv.length})`],['market','📈<br>Market'],['map','🗺️<br>Map'],['biz','🏢<br>Biz'],['ledger','📒<br>Stats']]
     .map(([k,l])=>`<button class="${ui.tab===k?'on':''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
   const y=window.scrollY;
-  document.getElementById('view').innerHTML={auction:auctionHTML,lot:lotHTML,market:marketHTML,biz:bizHTML,ledger:ledgerHTML}[ui.tab]();
+  document.getElementById('view').innerHTML={auction:auctionHTML,lot:lotHTML,market:marketHTML,map:mapHTML,biz:bizHTML,ledger:ledgerHTML}[ui.tab]();
   const cost=dailyCosts().total;
-  document.getElementById('dockinfo').innerHTML=`Tonight's bills: <b>${fmt(cost)}</b><br>${S.inv.length?`${S.inv.length} car${S.inv.length>1?'s':''} for sale`:'<span class="neg">No cars on the lot!</span>'}`;
+  document.getElementById('dockinfo').innerHTML=`Tonight's bills: <b>${fmt(cost)}</b><br>${carsTotal()?`${carsTotal()} cars for sale${S.stores.length>1?' across '+S.stores.length+' stores':''}`:'<span class="neg">No cars on the lot!</span>'}`;
   document.getElementById('openbtn').disabled=ui.busy||!!S.over;
   modal.innerHTML={day:dayModal,summary:summaryHTML,help:helpHTML,menu:menuHTML,over:overHTML,win:winHTML}[ui.modal]?.()||'';
   window.scrollTo(0,y);
 }
 
 /* ============================== EVENTS ============================== */
-let pendingDiff='normal',pendingMkt='suburb';
+let pendingDiff='normal',pendingLoc='oak';
+function locDesc(id){const L=LOCS[id],B=MARKETS[L.type];return `<b>${B.emoji} ${L.name}</b> (${B.label}): ${B.desc}${L.quirk?' '+L.quirk:''}`}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled||b.type==='checkbox')return;
   const a=b.dataset.act,id=+b.dataset.id,v=b.dataset.v;
   if(a==='diff'){pendingDiff=v;document.querySelectorAll('#diffs button').forEach(x=>x.classList.toggle('pri',x===b));return}
-  if(a==='mkt'){pendingMkt=v;document.querySelectorAll('#mkts button').forEach(x=>x.classList.toggle('pri',x===b));document.getElementById('mktdesc').textContent=MARKETS[v].desc;return}
-  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff,pendingMkt);S.auction=genAuction(S);ui.modal='help';save();render();return}
+  if(a==='sloc'){pendingLoc=v;document.getElementById('smap').innerHTML=mapSVG('sloc',v);document.getElementById('mktdesc').innerHTML=locDesc(v);return}
+  if(a==='begin'){S=newState(document.getElementById('nm').value.trim(),pendingDiff,pendingLoc);activate(0);S.auction=genAuction(S);ui.loc=null;ui.modal='help';save();render();return}
   if(!S)return;
   switch(a){
     case 'tab':ui.tab=v;break;
+    case 'loc':ui.loc=v;break;
+    case 'goto':activate(+v);break;
+    case 'openstore':openStore(v);break;
+    case 'movestore':moveStore(v);break;
+    case 'closestore':if(confirm(`Close the ${LOCS[S.stores[+v].loc].name} store? Its cars will be wholesaled.`))closeStore(+v);break;
     case 'inspect':inspect(id);break;
     case 'buy':buy(id);break;
     case 'ask':setAsk(id,+v);break;
@@ -684,17 +840,17 @@ document.addEventListener('click',e=>{
     case 'close':ui.modal=null;break;
     case 'help':if(!ui.busy)ui.modal='help';break;
     case 'menu':if(!ui.busy)ui.modal='menu';break;
-    case 'newgame':if(S.over||confirm('Start over? Your current game will be lost.')){localStorage.removeItem(SAVE_KEY);S=null;ui.modal=null;ui.busy=false;ui.tab='auction';render();return}break;
+    case 'newgame':if(S.over||confirm('Start over? Your current game will be lost.')){localStorage.removeItem(SAVE_KEY);S=null;ui.modal=null;ui.busy=false;ui.tab='auction';ui.loc=null;render();return}break;
   }
   if(a!=='ask'||true){const ach=checkAch();ach.forEach(x=>toast(x));save()}
   render();
 });
 document.addEventListener('change',e=>{if(e.target.dataset.act==='autoset'){S.settings.auto=e.target.checked;save()}});
 S=load();
-if(S)initMarket(S);
+if(S){S=migrate(S);activate(S.cur)}
 if(S&&S.over){localStorage.removeItem(SAVE_KEY);S=null}
 render();
-window.__lotboss={get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
+window.__lotboss={openStore,moveStore,closeStore,activate,withStore,migrate,get state(){return S},ui,startDay,haggleAct,buy,inspect,upgrade,loan,doRepair,doDetail,askPrice,marketValue,capacity,render};
 </script>
 </body>
 </html>
